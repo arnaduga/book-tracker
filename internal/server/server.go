@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/arnaud/book-tracker/internal/lookup"
 	"github.com/arnaud/book-tracker/internal/store"
 )
 
@@ -25,18 +26,38 @@ type Config struct {
 	DevLogin bool
 	// SecureCookies sets the Secure flag on the session cookie (true behind HTTPS).
 	SecureCookies bool
+	// CoversDir is where downloaded cover images are stored and served from.
+	CoversDir string
+	// GoogleBooksAPIKey enables the Google Books source (anonymous access has no quota).
+	GoogleBooksAPIKey string
+	// Providers overrides the metadata sources (tests). Default: BnF, Google Books, Open Library.
+	Providers []lookup.Provider
+	// Covers overrides the cover downloader (tests).
+	Covers *CoverStore
 }
 
 // Server wires the store, the config and the static assets together.
 type Server struct {
-	store *store.Store
-	cfg   Config
-	web   fs.FS
+	store     *store.Store
+	cfg       Config
+	web       fs.FS
+	providers []lookup.Provider
+	covers    *CoverStore
 }
 
 // New builds the HTTP handler.
 func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
-	s := &Server{store: st, cfg: cfg, web: web}
+	s := &Server{store: st, cfg: cfg, web: web, providers: cfg.Providers, covers: cfg.Covers}
+	if s.providers == nil {
+		s.providers = []lookup.Provider{
+			lookup.BnF{}, // first: best data for French editions
+			lookup.GoogleBooks{APIKey: cfg.GoogleBooksAPIKey},
+			lookup.OpenLibrary{},
+		}
+	}
+	if s.covers == nil && cfg.CoversDir != "" {
+		s.covers = NewCoverStore(cfg.CoversDir)
+	}
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /healthz", s.handleHealth)
@@ -46,6 +67,8 @@ func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
 	mux.HandleFunc("GET /api/users", s.requireUser(s.handleListUsers))
 	mux.HandleFunc("GET /api/books", s.requireUser(s.handleSearchBooks))
 	mux.HandleFunc("POST /api/books", s.requireUser(s.handleCreateBook))
+	mux.HandleFunc("GET /api/lookup", s.requireUser(s.handleLookup))
+	mux.HandleFunc("GET /covers/{name}", s.serveCover)
 	mux.HandleFunc("GET /api/books/{id}", s.requireUser(s.handleGetBook))
 	mux.HandleFunc("PUT /api/books/{id}", s.requireUser(s.handleUpdateBook))
 	mux.HandleFunc("GET /api/reads", s.requireUser(s.handleListReads))

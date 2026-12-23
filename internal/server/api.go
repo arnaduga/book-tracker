@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/arnaud/book-tracker/internal/lookup"
 	"github.com/arnaud/book-tracker/internal/store"
 )
 
@@ -131,12 +133,35 @@ func (s *Server) handleGetBook(w http.ResponseWriter, r *http.Request, _ store.U
 	fail(w, err)
 }
 
+// bookInput is a book plus an optional cover to download (a URL returned by /api/lookup).
+type bookInput struct {
+	store.Book
+	CoverURL string `json:"cover_url"`
+}
+
+// attachCover downloads the cover into b.CoverFile. A failure only means "no cover": it is logged, not returned.
+func (s *Server) attachCover(r *http.Request, b *store.Book, coverURL string) {
+	b.CoverFile = ""
+	if coverURL == "" || s.covers == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	defer cancel()
+	name, err := s.covers.Fetch(ctx, coverURL)
+	if err != nil {
+		log.Printf("cover %q: %v", coverURL, err)
+		return
+	}
+	b.CoverFile = name
+}
+
 func (s *Server) handleCreateBook(w http.ResponseWriter, r *http.Request, u store.User) {
-	var b store.Book
-	if err := decode(w, r, &b); err != nil {
+	var in bookInput
+	if err := decode(w, r, &in); err != nil {
 		fail(w, err)
 		return
 	}
+	b := in.Book
 	if err := validateBook(&b); err != nil {
 		fail(w, err)
 		return
@@ -144,7 +169,7 @@ func (s *Server) handleCreateBook(w http.ResponseWriter, r *http.Request, u stor
 	if b.Source == "" {
 		b.Source = "manual"
 	}
-	b.CoverFile = "" // covers are handled separately
+	s.attachCover(r, &b, in.CoverURL)
 	created, err := s.store.CreateBook(b, u.ID)
 	if err != nil {
 		fail(w, err)
@@ -159,16 +184,17 @@ func (s *Server) handleUpdateBook(w http.ResponseWriter, r *http.Request, _ stor
 		fail(w, err)
 		return
 	}
-	var b store.Book
-	if err := decode(w, r, &b); err != nil {
+	var in bookInput
+	if err := decode(w, r, &in); err != nil {
 		fail(w, err)
 		return
 	}
+	b := in.Book
 	if err := validateBook(&b); err != nil {
 		fail(w, err)
 		return
 	}
-	b.CoverFile = ""
+	s.attachCover(r, &b, in.CoverURL) // an empty result keeps the current cover
 	updated, err := s.store.UpdateBook(id, b)
 	if err != nil {
 		fail(w, err)
@@ -322,4 +348,30 @@ func (s *Server) handleUpdateMe(w http.ResponseWriter, r *http.Request, u store.
 		u.Theme = *in.Theme
 	}
 	writeJSON(w, http.StatusOK, u)
+}
+
+// handleLookup finds a book by ISBN: first in the shared catalog, then in the online sources.
+func (s *Server) handleLookup(w http.ResponseWriter, r *http.Request, _ store.User) {
+	isbn := normalizeISBN(r.URL.Query().Get("isbn"))
+	if isbn == "" {
+		fail(w, badRequest("isbn_invalid", "This ISBN is not valid. Check the digits and try again."))
+		return
+	}
+	if b, err := s.store.BookByISBN(isbn); err == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"existing": b})
+		return
+	} else if !errors.Is(err, store.ErrNotFound) {
+		fail(w, err)
+		return
+	}
+	m, err := lookup.Find(r.Context(), s.providers, isbn)
+	if errors.Is(err, lookup.ErrNotFound) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"code": "isbn_not_found", "error": "No source knows this ISBN."})
+		return
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"metadata": m})
 }

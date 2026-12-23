@@ -77,3 +77,6 @@ dialog.cb-dialog::backdrop { background: var(--overlay); }
 /* Programmatic focus on page titles after navigation should not draw a ring. */
 h1[tabindex="-1"]:focus { outline: none; }
 a.cb-btn { text-decoration: none; color: var(--ink); }
+
+/* An input and its button on one row (ISBN + Look up). */
+.search-row > .cb-input { width: auto; flex: 1 1 160px; min-width: 0; }

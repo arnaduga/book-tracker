@@ -2,6 +2,8 @@
 
 # Local run: dev login enabled, data in ./data (git-ignored).
 run:
+	@# .env (git-ignored) may define GOOGLE_BOOKS_API_KEY; see .env.example
+	@set -a; [ -f .env ] && . ./.env; set +a; \
 	BT_DEV_LOGIN=1 BT_WEB_DIR=./web/static BT_ADDR=:8080 BT_DATA_DIR=./data go run ./cmd/book-tracker
 
 test:

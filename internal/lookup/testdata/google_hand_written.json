@@ -1,0 +1,22 @@
+{
+  "kind": "books#volumes",
+  "totalItems": 1,
+  "items": [
+    {
+      "volumeInfo": {
+        "title": "Dune",
+        "subtitle": "Tome 1",
+        "authors": ["Frank Herbert"],
+        "publisher": "Pocket",
+        "publishedDate": "2012-03-01",
+        "description": "Sur la planète Arrakis, rien n'est plus précieux que l'épice.",
+        "pageCount": 928,
+        "language": "fr",
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=abc&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=abc&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        }
+      }
+    }
+  ]
+}

@@ -15,6 +15,16 @@ sign in as `alice` (any name works; the user is created on first use). Use sever
 (in different browsers or private windows) to test the multi-user side.
 The dev login is off unless `BT_DEV_LOGIN=1` and must never be enabled in production.
 
+## Book lookup by ISBN
+
+`GET /api/lookup?isbn=...` checks the shared catalog first, then queries BnF, Google Books and Open Library
+in parallel and merges the answers (BnF wins for French editions). Covers are downloaded by the server
+(allowlisted hosts only, images only, max 5 MB) into `BT_DATA_DIR/covers` and served from `/covers/`.
+
+Google Books needs an API key (anonymous requests have a zero quota). Put it in a git-ignored `.env`
+file (see `.env.example`) for `make run`, or in `GOOGLE_BOOKS_API_KEY` / `BT_GOOGLE_BOOKS_API_KEY`.
+Without it, that source is skipped and the other two still work.
+
 ## Languages
 
 The UI is available in French and English. By default it follows the browser language (`navigator.languages`)
@@ -34,6 +44,7 @@ header) and mirrored in `localStorage` so the right theme is applied before the 
 | `BT_ADDR` | `:8080` | Listen address |
 | `BT_DATA_DIR` | `./data` | SQLite database and covers |
 | `BT_WEB_DIR` | unset | Serve the front-end from this directory instead of the embedded copy (development) |
+| `GOOGLE_BOOKS_API_KEY` | unset | Enables the Google Books source (`BT_GOOGLE_BOOKS_API_KEY` also works) |
 | `BT_DEV_LOGIN` | unset | `1` enables `/auth/dev` |
 | `BT_SECURE_COOKIES` | unset | `1` sets the Secure flag on the session cookie (use behind HTTPS) |
 

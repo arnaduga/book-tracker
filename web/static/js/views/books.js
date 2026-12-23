@@ -26,6 +26,15 @@ export async function addBookView(ctx) {
     try { books = await get(`/api/books?q=${encodeURIComponent(q)}`); } catch (err) { if (mine === seq) toast(err.message, 'error'); return; }
     if (mine !== seq) return; // a newer search is in flight
     createLink.href = q ? `#/book/new?title=${encodeURIComponent(q)}` : '#/book/new';
+    const digits = q.replace(/[\s-]/g, '');
+    const looksLikeIsbn = /^(\d{13}|\d{9}[\dXx])$/.test(digits);
+    if (!books.length && looksLikeIsbn) {
+      results.replaceChildren(h('div', { class: 'cb-empty' },
+        h('p', { class: 'cb-empty__title' }, t('add.noMatch')),
+        h('p', {}, t('add.createOnce')),
+        h('a', { class: 'cb-btn cb-btn--primary', href: `#/book/new?isbn=${encodeURIComponent(digits)}` }, icon('search'), t('add.lookupIsbn'))));
+      return;
+    }
     if (!books.length) {
       results.replaceChildren(h('div', { class: 'cb-empty' },
         h('p', { class: 'cb-empty__title' }, q ? t('add.noMatch') : t('add.catalogEmpty')),
@@ -65,8 +74,9 @@ export async function bookFormView(ctx, id) {
   const editing = id != null;
   const book = editing ? await get(`/api/books/${id}`) : {};
   if (!editing) {
-    const t = new URLSearchParams(location.hash.split('?')[1] || '').get('title');
-    if (t) book.title = t;
+    const params = new URLSearchParams(location.hash.split('?')[1] || '');
+    if (params.get('title')) book.title = params.get('title');
+    if (params.get('isbn')) book.isbn13 = params.get('isbn');
   }
   ctx.setTitle(editing ? `${t('book.editTitle')} · ${book.title}` : t('book.createTitle'));
 
@@ -84,6 +94,56 @@ export async function bookFormView(ctx, id) {
       LANGS.map(([v, l]) => h('option', { value: v }, t(l)))),
     description: h('textarea', { class: 'cb-textarea', name: 'description', rows: 5 }, book.description || ''),
   };
+  let coverUrl = ''; // cover found by the last lookup, downloaded by the server when saving
+  const lookupStatus = h('div', { 'aria-live': 'polite' });
+  const lookupBtn = h('button', { class: 'cb-btn cb-btn--secondary', type: 'button' }, icon('search'), t('lookup.button'));
+
+  const setIfEmpty = (el, value) => { if (value && !el.value.trim()) el.value = value; };
+  async function runLookup() {
+    const isbn = f.isbn13.value.trim();
+    lookupStatus.replaceChildren();
+    if (!isbn) { f.isbn13.focus(); toast(t('lookup.needIsbn'), 'error'); return; }
+    lookupBtn.disabled = true;
+    lookupBtn.setAttribute('aria-busy', 'true');
+    try {
+      const res = await get(`/api/lookup?isbn=${encodeURIComponent(isbn)}`);
+      if (res.existing) {
+        if (res.existing.id !== id) {
+          lookupStatus.replaceChildren(callout(t('lookup.existing'), h('a', { class: 'cb-link', href: `#/book/${res.existing.id}` }, t('lookup.openExisting'))));
+        }
+        return;
+      }
+      const m = res.metadata;
+      f.isbn13.value = m.isbn13;
+      setIfEmpty(f.title, m.title);
+      setIfEmpty(f.subtitle, m.subtitle);
+      setIfEmpty(f.authors, (m.authors || []).join('\n'));
+      setIfEmpty(f.series, m.series);
+      if (m.series_number != null) setIfEmpty(f.series_number, String(m.series_number));
+      setIfEmpty(f.publisher, m.publisher);
+      setIfEmpty(f.published_date, m.published_date);
+      if (m.pages) setIfEmpty(f.pages, String(m.pages));
+      setIfEmpty(f.description, m.description);
+      if (m.language) f.language.value = m.language;
+      coverUrl = m.cover_url || '';
+      const names = m.sources.map((s) => t(`lookup.source.${s}`)).join(', ');
+      lookupStatus.replaceChildren(callout(`${t('lookup.found', { sources: names })}${coverUrl ? ` ${t('lookup.foundCover')}` : ''}`));
+    } catch (err) {
+      lookupStatus.replaceChildren(h('p', { class: 'form-error', role: 'alert' }, err.message));
+    } finally {
+      lookupBtn.disabled = false;
+      lookupBtn.removeAttribute('aria-busy');
+    }
+  }
+  lookupBtn.addEventListener('click', runLookup);
+  f.isbn13.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runLookup(); } });
+
+  const isbnField = h('div', { class: 'cb-field' },
+    h('label', { class: 'cb-field__label', for: 'isbn' }, t('book.isbn')),
+    h('div', { class: 'search-row' }, f.isbn13, lookupBtn),
+    h('span', { class: 'cb-field__help' }, t('book.isbnHelp')));
+  f.isbn13.id = 'isbn';
+
   const field = (label, control, help) => h('label', { class: 'cb-field' }, h('span', { class: 'cb-field__label' }, label), control,
     help && h('span', { class: 'cb-field__help' }, help));
   const error = h('p', { class: 'form-error', role: 'alert', hidden: true });
@@ -98,12 +158,13 @@ export async function bookFormView(ctx, id) {
       field(t('book.series'), f.series),
       field(t('book.seriesNumber'), f.series_number, t('book.seriesNumberHelp'))),
     h('div', { class: 'form-grid form-grid--2' },
-      field(t('book.isbn'), f.isbn13, t('book.isbnHelp')),
+      isbnField,
       field(t('book.language'), f.language)),
     h('div', { class: 'form-grid form-grid--2' },
       field(t('book.publisher'), f.publisher),
       field(t('book.publishedDate'), f.published_date)),
     field(t('book.pages'), f.pages),
+    lookupStatus,
     field(t('book.description'), f.description),
     error,
     h('div', { class: 'form-actions' },
@@ -119,6 +180,7 @@ export async function bookFormView(ctx, id) {
       series: f.series.value, series_number: num(f.series_number),
       isbn13: f.isbn13.value, publisher: f.publisher.value, published_date: f.published_date.value,
       pages: num(f.pages), language: f.language.value, description: f.description.value,
+      cover_url: coverUrl,
     };
     if (body.series_number != null && Number.isNaN(body.series_number)) body.series_number = null;
     if (body.pages != null && !Number.isInteger(body.pages)) {
@@ -143,7 +205,14 @@ export async function bookFormView(ctx, id) {
   ctx.main.replaceChildren(
     head(editing ? t('book.editTitle') : t('book.createTitle'), editing ? book.title : t('book.createEyebrow')),
     h('article', { class: 'cb-card' }, form));
-  f.title.focus();
+  if (!editing && book.isbn13) runLookup();
+  else f.title.focus();
+}
+
+function callout(text, extra) {
+  return h('aside', { class: 'cb-callout' },
+    h('span', { class: 'cb-callout__icon' }, icon('book')),
+    h('div', {}, h('p', { style: 'margin:0' }, text), extra));
 }
 
 // ---------- Book sheet ----------

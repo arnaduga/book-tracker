@@ -44,6 +44,9 @@ func main() {
 	handler := server.New(st, server.Config{
 		DevLogin:      env("BT_DEV_LOGIN", "") == "1",
 		SecureCookies: env("BT_SECURE_COOKIES", "") == "1",
+		CoversDir:     filepath.Join(dataDir, "covers"),
+		// BT_GOOGLE_BOOKS_API_KEY wins; GOOGLE_BOOKS_API_KEY is accepted too.
+		GoogleBooksAPIKey: env("BT_GOOGLE_BOOKS_API_KEY", env("GOOGLE_BOOKS_API_KEY", "")),
 	}, assets)
 
 	srv := &http.Server{
