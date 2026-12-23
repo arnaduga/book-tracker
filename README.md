@@ -79,6 +79,8 @@ header) and mirrored in `localStorage` so the right theme is applied before the 
 
 ## Sign-in with pocket-id (OIDC)
 
+Step-by-step client creation: [docs/pocket-id-setup.md](docs/pocket-id-setup.md).
+
 The app uses authorization code + PKCE; sessions are server-side (HttpOnly cookie). In pocket-id, create an
 OIDC client with the callback URL `https://<your-app-url>/auth/callback`, then set:
 
