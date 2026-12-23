@@ -76,3 +76,26 @@ func TestBooksAndReadsFlow(t *testing.T) {
 		t.Fatalf("alice deleting: got %d", rec.Code)
 	}
 }
+
+func TestLanguageSetting(t *testing.T) {
+	h := newTestServer(t, true)
+	c := login(t, h, "alice")
+	if rec := call(h, c, "GET", "/api/me", ""); !strings.Contains(rec.Body.String(), `"language":""`) {
+		t.Fatalf("default language should be empty: %s", rec.Body.String())
+	}
+	if rec := call(h, c, "PUT", "/api/me", `{"language":"en"}`); rec.Code != http.StatusOK {
+		t.Fatalf("set language: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := call(h, c, "GET", "/api/me", ""); !strings.Contains(rec.Body.String(), `"language":"en"`) {
+		t.Fatalf("language not persisted: %s", rec.Body.String())
+	}
+	if rec := call(h, c, "PUT", "/api/me", `{"language":"de"}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("unsupported language: got %d", rec.Code)
+	}
+	if rec := call(h, c, "PUT", "/api/me", `{"language":""}`); rec.Code != http.StatusOK {
+		t.Fatalf("reset language: %d", rec.Code)
+	}
+	if rec := call(h, c, "GET", "/api/me", ""); !strings.Contains(rec.Body.String(), `"language":""`) {
+		t.Fatalf("language not reset: %s", rec.Body.String())
+	}
+}

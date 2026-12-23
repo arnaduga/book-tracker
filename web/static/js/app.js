@@ -1,5 +1,6 @@
 import { h, icon, toast } from './dom.js';
-import { t } from './i18n.js';
+import { t, setLanguage } from './i18n.js';
+import { settingsView } from './views/settings.js';
 import { get, post, ApiError } from './api.js';
 import { myReadsView, readersView, readerView } from './views/reads.js';
 import { addBookView, bookFormView, bookSheetView } from './views/books.js';
@@ -13,6 +14,7 @@ const ROUTES = [
   [/^#\/book\/new$/, () => bookFormView(ctx(), null)],
   [/^#\/book\/(\d+)$/, (m) => bookSheetView(ctx(), Number(m[1]))],
   [/^#\/book\/(\d+)\/edit$/, (m) => bookFormView(ctx(), Number(m[1]))],
+  [/^#\/settings$/, () => settingsView(ctx())],
   [/^#\/readers$/, () => readersView(ctx())],
   [/^#\/readers\/(\d+)$/, (m) => readerView(ctx(), Number(m[1]))],
 ];
@@ -21,13 +23,31 @@ const NAV = [
   { href: '#/', label: 'nav.myReads', icon: 'book', match: /^#?\/?$/ },
   { href: '#/add', label: 'nav.add', icon: 'plus', match: /^#\/(add|book\/new)/ },
   { href: '#/readers', label: 'nav.readers', icon: 'users', match: /^#\/readers/ },
+  { href: '#/settings', label: 'nav.settings', icon: 'settings', match: /^#\/settings/ },
 ];
 
 let main;
 let navs = [];
 
 function ctx() {
-  return { me: state.me, main, setTitle };
+  return { me: state.me, main, setTitle, setMe };
+}
+
+// Remember the language so the sign-in screen (before we know the user) can use it too.
+function applyLanguage(language) {
+  setLanguage(language);
+  try {
+    if (language) localStorage.setItem('lang', language);
+    else localStorage.removeItem('lang');
+  } catch { /* private mode */ }
+}
+
+// Called when the user's profile changed (e.g. language): redraw everything in the new language.
+function setMe(me) {
+  state.me = me;
+  applyLanguage(me.language);
+  renderShell();
+  route();
 }
 
 function setTitle(title) {
@@ -159,6 +179,7 @@ function showLogin(config = { dev_login: false }) {
 async function boot() {
   let config = { dev_login: false };
   try { config = await get('/api/config'); } catch { /* keep defaults */ }
+  try { setLanguage(localStorage.getItem('lang')); } catch { /* private mode */ }
   try {
     state.me = await get('/api/me');
   } catch (err) {
@@ -167,6 +188,7 @@ async function boot() {
       h('p', { class: 'cb-empty__title' }, t('err.serverDown')), h('p', {}, err.message))));
     return;
   }
+  applyLanguage(state.me.language);
   renderShell();
   addEventListener('hashchange', route);
   route();

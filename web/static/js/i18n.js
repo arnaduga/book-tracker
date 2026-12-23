@@ -5,7 +5,7 @@ const fr = {
   'title.suffix': 'Book tracker',
 
   'nav.main': 'Navigation principale', 'nav.library': 'Bibliothèque', 'nav.myReads': 'Mes lectures',
-  'nav.add': 'Ajouter un livre', 'nav.readers': 'Lecteurs', 'nav.openMenu': 'Ouvrir le menu',
+  'nav.add': 'Ajouter un livre', 'nav.readers': 'Lecteurs', 'nav.settings': 'Réglages', 'nav.openMenu': 'Ouvrir le menu',
   'nav.signOut': 'Se déconnecter', 'theme.toLight': 'Passer en thème clair', 'theme.toDark': 'Passer en thème sombre',
 
   'login.title': 'Connexion',
@@ -62,6 +62,10 @@ const fr = {
   'lang.fr': 'Français', 'lang.en': 'Anglais', 'lang.es': 'Espagnol', 'lang.de': 'Allemand', 'lang.it': 'Italien',
   'lang.other': 'Autre / inconnue',
 
+  'settings.title': 'Réglages', 'settings.intro': 'Ces réglages sont enregistrés sur ton compte et suivent tes appareils.',
+  'settings.language': 'Langue', 'settings.languageHelp': 'Remplace la langue du navigateur.',
+  'settings.langAuto': 'Navigateur', 'settings.saved': 'Réglages enregistrés.', 'settings.group': 'Langue de l’interface',
+
   'err.network': 'Le serveur est injoignable. Vérifie ta connexion et réessaie.',
   'err.generic': 'Une erreur est survenue. Réessaie.',
   'err.notFound': 'Cette page n’existe pas.', 'err.loadFailed': 'Cette page n’a pas pu se charger',
@@ -80,6 +84,7 @@ const fr = {
   'api.end_date_invalid': 'Saisis la date de fin sous la forme d’un jour valide, ou laisse-la vide si tu lis encore.',
   'api.end_before_start': 'La date de fin ne peut pas précéder la date de début.',
   'api.date_in_future': 'Les dates ne peuvent pas être dans le futur.',
+  'api.language_invalid': 'Cette langue n’est pas disponible.',
   'api.not_found': 'Introuvable.',
   'api.duplicate_isbn': 'Un livre avec cet ISBN existe déjà dans le catalogue.',
   'api.internal': 'Une erreur est survenue sur le serveur.',
@@ -91,7 +96,7 @@ const en = {
   'title.suffix': 'Book tracker',
 
   'nav.main': 'Main navigation', 'nav.library': 'Library', 'nav.myReads': 'My reads',
-  'nav.add': 'Add a book', 'nav.readers': 'Readers', 'nav.openMenu': 'Open the menu',
+  'nav.add': 'Add a book', 'nav.readers': 'Readers', 'nav.settings': 'Settings', 'nav.openMenu': 'Open the menu',
   'nav.signOut': 'Sign out', 'theme.toLight': 'Switch to light theme', 'theme.toDark': 'Switch to dark theme',
 
   'login.title': 'Sign in',
@@ -148,6 +153,10 @@ const en = {
   'lang.fr': 'French', 'lang.en': 'English', 'lang.es': 'Spanish', 'lang.de': 'German', 'lang.it': 'Italian',
   'lang.other': 'Other / unknown',
 
+  'settings.title': 'Settings', 'settings.intro': 'These settings are saved to your account and follow you across devices.',
+  'settings.language': 'Language', 'settings.languageHelp': 'Overrides the browser language.',
+  'settings.langAuto': 'Browser', 'settings.saved': 'Settings saved.', 'settings.group': 'Interface language',
+
   'err.network': 'Cannot reach the server. Check your connection and try again.',
   'err.generic': 'Something went wrong. Try again.',
   'err.notFound': 'This page does not exist.', 'err.loadFailed': 'This page could not load',
@@ -166,6 +175,7 @@ const en = {
   'api.end_date_invalid': 'Enter the end date as a valid day, or leave it empty if you are still reading.',
   'api.end_before_start': 'The end date cannot be before the start date.',
   'api.date_in_future': 'Dates cannot be in the future.',
+  'api.language_invalid': 'This language is not available.',
   'api.not_found': 'Not found.',
   'api.duplicate_isbn': 'A book with this ISBN already exists in the catalog.',
   'api.internal': 'Something went wrong on the server.',
@@ -183,9 +193,25 @@ export function detectLang(languages = navigator.languages || [navigator.languag
   return 'fr';
 }
 
-export const lang = detectLang(typeof navigator === 'undefined' ? [] : undefined);
-if (typeof document !== 'undefined') document.documentElement.setAttribute('lang', lang);
-const plural = new Intl.PluralRules(lang);
+// Current language. `lang` and `locale` are live bindings, updated by setLanguage().
+export let lang = detectLang(typeof navigator === 'undefined' ? [] : undefined);
+export let locale = lang === 'fr' ? 'fr-FR' : 'en-GB';
+let plural = new Intl.PluralRules(lang);
+
+function apply(next) {
+  lang = next;
+  locale = next === 'fr' ? 'fr-FR' : 'en-GB';
+  plural = new Intl.PluralRules(next);
+  if (typeof document !== 'undefined') document.documentElement.setAttribute('lang', next);
+}
+apply(lang);
+
+export const LANGUAGES = ['fr', 'en'];
+
+/** Applies the user's override ('fr' | 'en'), or the browser language when it is empty. */
+export function setLanguage(override) {
+  apply(LANGUAGES.includes(override) ? override : detectLang(typeof navigator === 'undefined' ? [] : undefined));
+}
 
 // t('key') or t('key', { n: 3 }). With `n`, picks key.one / key.other when they exist.
 export function t(key, params = {}) {
@@ -198,4 +224,3 @@ export function t(key, params = {}) {
 
 export function hasKey(key) { return key in DICTS[lang]; }
 
-export const locale = lang === 'fr' ? 'fr-FR' : 'en-GB';

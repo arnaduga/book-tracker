@@ -17,8 +17,8 @@ The dev login is off unless `BT_DEV_LOGIN=1` and must never be enabled in produc
 
 ## Languages
 
-The UI is available in French and English. It follows the browser language (`navigator.languages`)
-and falls back to French. Translations live in `web/static/js/i18n.js`; add every key to both
+The UI is available in French and English. By default it follows the browser language (`navigator.languages`)
+and falls back to French. Each user can override it in Settings (stored on their account). Translations live in `web/static/js/i18n.js`; add every key to both
 dictionaries (`make test` checks that they match). The API returns stable error codes
 (`{"code": "isbn_invalid", ...}`) that the front-end translates.
 

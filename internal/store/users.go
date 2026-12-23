@@ -15,6 +15,8 @@ type User struct {
 	ID    int64  `json:"id"`
 	Name  string `json:"name"`
 	Email string `json:"email,omitempty"`
+	// Language is the user's UI language override ("fr" or "en"); empty means follow the browser.
+	Language string `json:"language"`
 }
 
 // UpsertUser creates the user on first login and refreshes name/email afterwards.
@@ -27,9 +29,9 @@ func (s *Store) UpsertUser(sub, name, email string) (User, error) {
 		return User{}, err
 	}
 	var u User
-	var em sql.NullString
-	err = s.DB.QueryRow(`SELECT id, name, email FROM users WHERE oidc_sub = ?`, sub).Scan(&u.ID, &u.Name, &em)
-	u.Email = em.String
+	var em, lang sql.NullString
+	err = s.DB.QueryRow(`SELECT id, name, email, language FROM users WHERE oidc_sub = ?`, sub).Scan(&u.ID, &u.Name, &em, &lang)
+	u.Email, u.Language = em.String, lang.String
 	return u, err
 }
 
@@ -55,16 +57,22 @@ func (s *Store) CreateSession(userID int64, ttl time.Duration) (string, time.Tim
 // token is unknown or expired.
 func (s *Store) UserBySession(token string) (User, error) {
 	var u User
-	var em sql.NullString
+	var em, lang sql.NullString
 	err := s.DB.QueryRow(`
-		SELECT u.id, u.name, u.email FROM sessions s JOIN users u ON u.id = s.user_id
+		SELECT u.id, u.name, u.email, u.language FROM sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = ? AND s.expires_at > ?`,
-		hashToken(token), time.Now().UTC().Format(time.RFC3339)).Scan(&u.ID, &u.Name, &em)
+		hashToken(token), time.Now().UTC().Format(time.RFC3339)).Scan(&u.ID, &u.Name, &em, &lang)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNoSession
 	}
-	u.Email = em.String
+	u.Email, u.Language = em.String, lang.String
 	return u, err
+}
+
+// SetLanguage stores the user's UI language override ("fr", "en", or "" to follow the browser).
+func (s *Store) SetLanguage(userID int64, language string) error {
+	_, err := s.DB.Exec(`UPDATE users SET language = NULLIF(?, '') WHERE id = ?`, language, userID)
+	return err
 }
 
 // DeleteSession removes a session (logout).

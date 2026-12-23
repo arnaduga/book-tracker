@@ -285,3 +285,26 @@ func (s *Server) handleDeleteRead(w http.ResponseWriter, r *http.Request, u stor
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+type settingsInput struct {
+	Language string `json:"language"`
+}
+
+// handleUpdateMe saves the caller's settings (currently the UI language override).
+func (s *Server) handleUpdateMe(w http.ResponseWriter, r *http.Request, u store.User) {
+	var in settingsInput
+	if err := decode(w, r, &in); err != nil {
+		fail(w, err)
+		return
+	}
+	if in.Language != "" && in.Language != "fr" && in.Language != "en" {
+		fail(w, badRequest("language_invalid", "The language must be fr, en or empty."))
+		return
+	}
+	if err := s.store.SetLanguage(u.ID, in.Language); err != nil {
+		fail(w, err)
+		return
+	}
+	u.Language = in.Language
+	writeJSON(w, http.StatusOK, u)
+}
