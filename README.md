@@ -21,6 +21,7 @@ The dev login is off unless `BT_DEV_LOGIN=1` and must never be enabled in produc
 | --- | --- | --- |
 | `BT_ADDR` | `:8080` | Listen address |
 | `BT_DATA_DIR` | `./data` | SQLite database and covers |
+| `BT_WEB_DIR` | unset | Serve the front-end from this directory instead of the embedded copy (development) |
 | `BT_DEV_LOGIN` | unset | `1` enables `/auth/dev` |
 | `BT_SECURE_COOKIES` | unset | `1` sets the Secure flag on the session cookie (use behind HTTPS) |
 

@@ -56,7 +56,12 @@ func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
 		log.Println("WARNING: dev login enabled (/auth/dev)")
 		mux.HandleFunc("GET /auth/dev", s.handleDevLogin)
 	}
-	mux.Handle("/", http.FileServerFS(web))
+	// no-cache: browsers revalidate on each load, so a new release is never masked by stale assets.
+	files := http.FileServerFS(web)
+	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		files.ServeHTTP(w, r)
+	}))
 
 	return securityHeaders(mux)
 }

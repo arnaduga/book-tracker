@@ -2,7 +2,7 @@
 
 # Local run: dev login enabled, data in ./data (git-ignored).
 run:
-	BT_DEV_LOGIN=1 BT_ADDR=:8080 BT_DATA_DIR=./data go run ./cmd/book-tracker
+	BT_DEV_LOGIN=1 BT_WEB_DIR=./web/static BT_ADDR=:8080 BT_DATA_DIR=./data go run ./cmd/book-tracker
 
 test:
 	go vet ./... && go test ./...

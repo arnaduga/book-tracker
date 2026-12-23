@@ -30,9 +30,16 @@ func main() {
 	}
 	defer st.Close()
 
-	assets, err := fs.Sub(web.Files, "static")
-	if err != nil {
-		log.Fatal(err)
+	var assets fs.FS
+	if dir := env("BT_WEB_DIR", ""); dir != "" {
+		// Development: serve the front-end from disk so edits show up on reload.
+		assets = os.DirFS(dir)
+	} else {
+		sub, err := fs.Sub(web.Files, "static")
+		if err != nil {
+			log.Fatal(err)
+		}
+		assets = sub
 	}
 	handler := server.New(st, server.Config{
 		DevLogin:      env("BT_DEV_LOGIN", "") == "1",
