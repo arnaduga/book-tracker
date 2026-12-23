@@ -162,9 +162,10 @@ async function renderReads(ctx, userId, mine, name) {
   const title = mine ? t('reads.title') : t('reads.titleOf', { name });
   ctx.setTitle(title);
   ctx.main.replaceChildren(
-    head(title, mine ? null : h('a', { href: '#/readers', class: 'cb-link' }, t('nav.readers')), h('div', { class: 'cb-tiles' },
+    head(title, mine ? null : h('a', { href: '#/readers', class: 'cb-link' }, t('nav.readers')), h('div', { class: 'cb-row', style: 'padding:0' }, h('div', { class: 'cb-tiles' },
       h('div', { class: 'cb-tile' }, h('div', { class: 'cb-tile__label' }, t('reads.finishedTile')), h('div', { class: 'cb-tile__value' }, String(finished))),
-      h('div', { class: 'cb-tile' }, h('div', { class: 'cb-tile__label' }, t('reads.readingTile')), h('div', { class: 'cb-tile__value' }, String(reading))))),
+      h('div', { class: 'cb-tile' }, h('div', { class: 'cb-tile__label' }, t('reads.readingTile')), h('div', { class: 'cb-tile__value' }, String(reading)))),
+      h('a', { class: 'cb-btn cb-btn--secondary', href: mine ? '#/stats' : `#/readers/${userId}/stats` }, icon('chart'), t('nav.stats')))),
     readsCard(reads, mine, reload));
 }
 

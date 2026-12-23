@@ -25,6 +25,14 @@ Google Books needs an API key (anonymous requests have a zero quota). Put it in 
 file (see `.env.example`) for `make run`, or in `GOOGLE_BOOKS_API_KEY` / `BT_GOOGLE_BOOKS_API_KEY`.
 Without it, that source is skipped and the other two still work.
 
+## Statistics
+
+`#/stats` (and `#/readers/<id>/stats` for another reader) shows, for a year or all time: books finished,
+pages read, reading pace (pages per day, weighted over books that have a page count), average days per book,
+and charts by month or year, a pace dot plot with the average, languages and most-read authors. Computation is
+in `web/static/js/stats.js` (pure functions, unit-tested); charts are hand-made SVG in `charts.js` and use only
+design tokens. Every chart has a tooltip (hover and keyboard focus) and a table view.
+
 ## Covers
 
 Covers come from the ISBN lookup, or from a file chosen in the book form (useful for books without an

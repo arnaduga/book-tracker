@@ -1,6 +1,7 @@
 import { h, icon, toast } from './dom.js';
 import { t, setLanguage } from './i18n.js';
 import { settingsView } from './views/settings.js';
+import { statsView, readerStatsView } from './views/stats.js';
 import { applyTheme, isDark, onThemeChange } from './theme.js';
 import { get, post, put, ApiError } from './api.js';
 import { myReadsView, readersView, readerView } from './views/reads.js';
@@ -15,6 +16,8 @@ const ROUTES = [
   [/^#\/book\/new$/, () => bookFormView(ctx(), null)],
   [/^#\/book\/(\d+)$/, (m) => bookSheetView(ctx(), Number(m[1]))],
   [/^#\/book\/(\d+)\/edit$/, (m) => bookFormView(ctx(), Number(m[1]))],
+  [/^#\/stats$/, () => statsView(ctx(), state.me.id, state.me.name)],
+  [/^#\/readers\/(\d+)\/stats$/, (m) => readerStatsView(ctx(), Number(m[1]))],
   [/^#\/settings$/, () => settingsView(ctx())],
   [/^#\/readers$/, () => readersView(ctx())],
   [/^#\/readers\/(\d+)$/, (m) => readerView(ctx(), Number(m[1]))],
@@ -23,6 +26,7 @@ const ROUTES = [
 const NAV = [
   { href: '#/', label: 'nav.myReads', icon: 'book', match: /^#?\/?$/ },
   { href: '#/add', label: 'nav.add', icon: 'plus', match: /^#\/(add|book\/new)/ },
+  { href: '#/stats', label: 'nav.stats', icon: 'chart', match: /^#\/stats/ },
   { href: '#/readers', label: 'nav.readers', icon: 'users', match: /^#\/readers/ },
   { href: '#/settings', label: 'nav.settings', icon: 'settings', match: /^#\/settings/ },
 ];
