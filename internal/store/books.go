@@ -251,3 +251,15 @@ func setAuthors(tx *sql.Tx, bookID int64, names []string) error {
 	}
 	return nil
 }
+
+// SetCover sets (or, with "", removes) the cover file of a book.
+func (s *Store) SetCover(id int64, file string) error {
+	res, err := s.DB.Exec(`UPDATE books SET cover_file = NULLIF(?, ''), updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?`, file, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}

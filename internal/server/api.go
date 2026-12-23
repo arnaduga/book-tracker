@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"regexp"
@@ -374,4 +375,55 @@ func (s *Server) handleLookup(w http.ResponseWriter, r *http.Request, _ store.Us
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"metadata": m})
+}
+
+// handleUploadCover stores an uploaded image (raw request body) as the cover of a book.
+func (s *Server) handleUploadCover(w http.ResponseWriter, r *http.Request, _ store.User) {
+	id, err := pathID(r)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if s.covers == nil {
+		fail(w, apiError{http.StatusServiceUnavailable, "internal", "Covers are not enabled."})
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxCoverBytes+1)
+	data, err := io.ReadAll(r.Body)
+	if err != nil {
+		fail(w, apiError{http.StatusRequestEntityTooLarge, "cover_too_large", "The image is too large (5 MB maximum)."})
+		return
+	}
+	name, err := s.covers.Save(data)
+	switch {
+	case errors.Is(err, ErrCoverTooLarge):
+		err = apiError{http.StatusRequestEntityTooLarge, "cover_too_large", "The image is too large (5 MB maximum)."}
+	case errors.Is(err, ErrCoverNotImage):
+		err = badRequest("cover_invalid", "The cover must be a JPEG, PNG or WebP image.")
+	}
+	if err == nil {
+		err = s.store.SetCover(id, name)
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	b, err := s.store.GetBook(id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, b)
+}
+
+func (s *Server) handleDeleteCover(w http.ResponseWriter, r *http.Request, _ store.User) {
+	id, err := pathID(r)
+	if err == nil {
+		err = s.store.SetCover(id, "")
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

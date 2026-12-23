@@ -89,3 +89,7 @@ dialog.scan { width: min(520px, calc(100% - 2 * var(--space-4))); }
 .scan__guide { position: absolute; left: 10%; right: 10%; top: 30%; bottom: 30%; border: var(--border-strong) dashed var(--ink);
   border-radius: var(--radius-sm); pointer-events: none; }
 dialog.scan .small { margin-top: var(--space-3) !important; }
+
+/* Cover field in the book form */
+.cover-field { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-start; }
+.cover-field .cb-stack { flex: 1 1 220px; }

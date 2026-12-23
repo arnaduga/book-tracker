@@ -90,15 +90,27 @@ func (cs *CoverStore) Fetch(ctx context.Context, rawURL string) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	if len(data) > maxCoverBytes {
-		return "", errors.New("cover is too large")
-	}
-	ext, ok := coverExt[http.DetectContentType(data)] // sniffed from the bytes, not trusted from headers
-	if !ok {
-		return "", errors.New("cover is not a JPEG, PNG or WebP image")
-	}
-	if len(data) < 1500 { // Open Library and Google serve a 1x1 or tiny placeholder when they have no cover
+	if len(data) < 1500 && len(data) <= maxCoverBytes { // Open Library and Google serve a 1x1 or tiny placeholder when they have no cover
 		return "", errors.New("cover is a placeholder")
+	}
+	return cs.Save(data)
+}
+
+// Errors returned by Save.
+var (
+	ErrCoverTooLarge = errors.New("cover is too large")
+	ErrCoverNotImage = errors.New("cover is not a JPEG, PNG or WebP image")
+)
+
+// Save validates image bytes (type sniffed from the content, size limited) and stores them
+// under a content-hash name, returning the file name.
+func (cs *CoverStore) Save(data []byte) (string, error) {
+	if len(data) > maxCoverBytes {
+		return "", ErrCoverTooLarge
+	}
+	ext, ok := coverExt[http.DetectContentType(data)]
+	if !ok {
+		return "", ErrCoverNotImage
 	}
 	sum := sha256.Sum256(data)
 	name := hex.EncodeToString(sum[:8]) + ext

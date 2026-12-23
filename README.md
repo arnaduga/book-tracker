@@ -25,6 +25,12 @@ Google Books needs an API key (anonymous requests have a zero quota). Put it in 
 file (see `.env.example`) for `make run`, or in `GOOGLE_BOOKS_API_KEY` / `BT_GOOGLE_BOOKS_API_KEY`.
 Without it, that source is skipped and the other two still work.
 
+## Covers
+
+Covers come from the ISBN lookup, or from a file chosen in the book form (useful for books without an
+ISBN). Uploaded images are resized in the browser (900 px, JPEG) and validated by the server (JPEG, PNG or
+WebP, 5 MB max). The form can also remove a cover.
+
 ## Barcode scanning
 
 The add page and the book form have a **Scan a barcode** button. It uses the browser's native

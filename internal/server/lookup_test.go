@@ -149,3 +149,37 @@ func TestCoverRejectsNonImages(t *testing.T) {
 		t.Fatalf("%d %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestManualCoverUploadAndRemoval(t *testing.T) {
+	h := newLookupServer(t, nil, &fakeCoverClient{})
+	c := login(t, h, "alice")
+	call(h, c, "POST", "/api/books", `{"title":"Sans ISBN"}`)
+
+	put := func(body []byte) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("PUT", "/api/books/1/cover", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "image/png")
+		req.AddCookie(c)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	rec := put(noisyPNG(t))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"cover_file"`) {
+		t.Fatalf("upload: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec = put([]byte("not an image at all")); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "cover_invalid") {
+		t.Fatalf("non-image: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec = put(bytes.Repeat([]byte{0x89}, 6<<20)); rec.Code != http.StatusRequestEntityTooLarge || !strings.Contains(rec.Body.String(), "cover_too_large") {
+		t.Fatalf("too large: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec = call(h, c, "DELETE", "/api/books/1/cover", ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("delete: %d", rec.Code)
+	}
+	if rec = call(h, c, "GET", "/api/books/1", ""); strings.Contains(rec.Body.String(), "cover_file") {
+		t.Fatalf("cover should be gone: %s", rec.Body.String())
+	}
+	if rec = call(h, c, "DELETE", "/api/books/99/cover", ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown book: %d", rec.Code)
+	}
+}

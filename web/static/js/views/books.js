@@ -1,5 +1,5 @@
 import { h, icon, toast, fmtDay } from '../dom.js';
-import { get, post, put } from '../api.js';
+import { get, post, put, api } from '../api.js';
 import { t } from '../i18n.js';
 import { openScanner } from '../scan.js';
 import { coverEl, authorsLine, seriesBadge, openReadDialog } from './reads.js';
@@ -106,6 +106,43 @@ export async function bookFormView(ctx, id) {
       LANGS.map(([v, l]) => h('option', { value: v }, t(l)))),
     description: h('textarea', { class: 'cb-textarea', name: 'description', rows: 5 }, book.description || ''),
   };
+    // Manual cover: resized in the browser (phone photos are large), uploaded after the book is saved.
+  let coverBlob = null;
+  let removeCover = false;
+  const coverPreview = h('div', { class: 'cover cover--lg' });
+  const paintCover = (src) => {
+    coverPreview.replaceChildren(src ? h('img', { src, alt: '' }) : h('span', { class: 'small muted', style: 'text-align:center;padding:var(--space-2)' }, t('cover.none')));
+  };
+  paintCover(book.cover_file ? `/covers/${encodeURIComponent(book.cover_file)}` : '');
+  const coverInput = h('input', { class: 'cb-input', type: 'file', accept: 'image/jpeg,image/png,image/webp,image/*', id: 'cover-file' });
+  const coverRemoveBtn = h('button', { class: 'cb-btn cb-btn--ghost', type: 'button', hidden: !book.cover_file },
+    icon('trash'), t('cover.remove'));
+  coverInput.addEventListener('change', async () => {
+    const file = coverInput.files[0];
+    if (!file) return;
+    try {
+      coverBlob = await prepareCover(file);
+      removeCover = false;
+      paintCover(URL.createObjectURL(coverBlob));
+      coverRemoveBtn.hidden = false;
+    } catch {
+      coverInput.value = '';
+      toast(t('cover.errImage'), 'error');
+    }
+  });
+  coverRemoveBtn.addEventListener('click', () => {
+    coverBlob = null;
+    removeCover = true;
+    coverInput.value = '';
+    paintCover('');
+    coverRemoveBtn.hidden = true;
+  });
+  const coverField = h('div', { class: 'cb-field' },
+    h('label', { class: 'cb-field__label', for: 'cover-file' }, t('cover.label')),
+    h('div', { class: 'cover-field' }, coverPreview,
+      h('div', { class: 'cb-stack', style: 'padding:0;gap:var(--space-2)' }, coverInput, coverRemoveBtn,
+        h('span', { class: 'cb-field__help' }, t('cover.help')))));
+
   let coverUrl = ''; // cover found by the last lookup, downloaded by the server when saving
   const lookupStatus = h('div', { 'aria-live': 'polite' });
   const lookupBtn = h('button', { class: 'cb-btn cb-btn--secondary', type: 'button' }, icon('search'), t('lookup.button'));
@@ -179,6 +216,7 @@ export async function bookFormView(ctx, id) {
       field(t('book.publishedDate'), f.published_date)),
     field(t('book.pages'), f.pages),
     lookupStatus,
+    coverField,
     field(t('book.description'), f.description),
     error,
     h('div', { class: 'form-actions' },
@@ -206,6 +244,12 @@ export async function bookFormView(ctx, id) {
     save.setAttribute('aria-busy', 'true');
     try {
       const saved = editing ? await put(`/api/books/${id}`, body) : await post('/api/books', body);
+      try {
+        if (coverBlob) await api('PUT', `/api/books/${saved.id}/cover`, coverBlob);
+        else if (removeCover && editing) await api('DELETE', `/api/books/${saved.id}/cover`);
+      } catch (err) {
+        toast(t('cover.uploadFailed', { reason: err.message }), 'error');
+      }
       toast(editing ? t('book.updated') : t('book.created'));
       location.hash = `#/book/${saved.id}`;
     } catch (err) {
@@ -221,6 +265,23 @@ export async function bookFormView(ctx, id) {
     h('article', { class: 'cb-card' }, form));
   if (!editing && book.isbn13) runLookup();
   else f.title.focus();
+}
+
+// Scales an image file down to at most 900 px on its longest side and re-encodes it as JPEG.
+async function prepareCover(file) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 900 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; // flatten transparency (PNG) instead of getting black in JPEG
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+  if (!blob) throw new Error('encode failed');
+  return blob;
 }
 
 function callout(text, extra) {
