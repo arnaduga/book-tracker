@@ -78,7 +78,17 @@ func main() {
 	}()
 
 	log.Printf("listening on %s (data: %s)", addr, dataDir)
-	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+	// Optional built-in HTTPS for local tests on a phone (the camera needs a secure origin).
+	// In the cluster TLS is terminated by the ingress, so these stay unset there.
+	certFile, keyFile := env("BT_TLS_CERT", ""), env("BT_TLS_KEY", "")
+	serve := srv.ListenAndServe
+	if certFile != "" || keyFile != "" {
+		if certFile == "" || keyFile == "" {
+			log.Fatal("BT_TLS_CERT and BT_TLS_KEY must be set together")
+		}
+		serve = func() error { return srv.ListenAndServeTLS(certFile, keyFile) }
+	}
+	if err := serve(); !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
 }

@@ -68,6 +68,7 @@ header) and mirrored in `localStorage` so the right theme is applied before the 
 | `BT_WEB_DIR` | unset | Serve the front-end from this directory instead of the embedded copy (development) |
 | `GOOGLE_BOOKS_API_KEY` | unset | Enables the Google Books source (`BT_GOOGLE_BOOKS_API_KEY` also works) |
 | `BT_DEV_LOGIN` | unset | `1` enables the passwordless dev login (`/auth/dev`); local use only |
+| `BT_TLS_CERT`, `BT_TLS_KEY` | unset | Serve HTTPS directly (local phone tests, see docs/local-https.md); set both |
 | `BT_SECURE_COOKIES` | unset | `1` sets the Secure flag on the session cookie (use behind HTTPS) |
 
 ## Layout
