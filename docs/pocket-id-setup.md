@@ -14,8 +14,8 @@ menu names may differ slightly between pocket-id versions.
 | Name | `Book tracker` |
 | Callback URLs | `http://localhost:8080/auth/callback` (local tests) and, once known, `https://<app-url>/auth/callback` |
 | Logout callback URLs | leave empty (the app signs out on its side only) |
-| Public client | **off** (the app is a server-side web app and can keep a secret) |
-| PKCE | **on** (the app always uses PKCE; this just makes pocket-id enforce it) |
+| Client type | **Confidential** ("uses a client secret, for apps with a backend"). Book tracker has a backend that keeps the secret. Do not pick "Public": that one is for apps without a secret. |
+| PKCE | the app always sends it, even with a secret; turn the option on if your version offers it |
 | Re-authentication | off |
 | Logo | optional |
 
@@ -71,7 +71,7 @@ Do not set `BT_DEV_LOGIN` in the cluster.
 |---|---|
 | pocket-id says "invalid redirect URI" | The callback URL on the client differs from `BT_PUBLIC_URL` + `/auth/callback` (scheme, host, port or trailing slash). |
 | "The identity service is unreachable" | The app cannot reach `BT_OIDC_ISSUER` (DNS or network from the pod). Check the pod logs for `oidc discovery`. |
-| "Sign-in failed" right after pocket-id | Wrong client secret, or the client is set as public while a secret is configured (or the reverse). The pod logs show the exact reason (`code exchange`, `invalid ID token`). |
+| "Sign-in failed" right after pocket-id | Wrong client secret, or the client is Public while a secret is configured (or Confidential while none is set). The pod logs show the exact reason (`code exchange`, `invalid ID token`). |
 | "Sign-in was denied" | The user is not in an allowed group, or declined the consent screen. |
 | Signed in but the session is lost on every request | `BT_PUBLIC_URL` is `https://` (cookies are `Secure`) but you browse over plain HTTP. Use the same scheme everywhere. |
 | No "Sign in with pocket-id" button | `BT_OIDC_ISSUER`, `BT_OIDC_CLIENT_ID` or `BT_PUBLIC_URL` is missing; the app refuses to start with a partial configuration, so check the startup log line `OIDC sign-in enabled`. |
