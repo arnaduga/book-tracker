@@ -1,0 +1,185 @@
+import { h, icon, toast, fmtDay } from '../dom.js';
+import { get, post, put } from '../api.js';
+import { coverEl, authorsLine, seriesBadge, openReadDialog } from './reads.js';
+
+function head(title, eyebrow) {
+  return h('div', { class: 'page-head' },
+    eyebrow && h('p', { class: 'small muted', style: 'margin:0' }, eyebrow),
+    h('h1', { class: 'display' }, title));
+}
+
+// ---------- Add a book: search the shared catalog ----------
+
+export async function addBookView(ctx) {
+  ctx.setTitle('Add a book');
+  const input = h('input', { class: 'cb-input', type: 'search', name: 'q', autocomplete: 'off', placeholder: 'Title, author, series or ISBN' });
+  const results = h('div', { 'aria-live': 'polite' });
+  const createLink = h('a', { class: 'cb-btn cb-btn--secondary', href: '#/book/new' }, icon('plus'), 'Create a new book');
+
+  let timer;
+  let seq = 0;
+  async function run() {
+    const q = input.value.trim();
+    const mine = ++seq;
+    let books;
+    try { books = await get(`/api/books?q=${encodeURIComponent(q)}`); } catch (err) { if (mine === seq) toast(err.message, 'error'); return; }
+    if (mine !== seq) return; // a newer search is in flight
+    createLink.href = q ? `#/book/new?title=${encodeURIComponent(q)}` : '#/book/new';
+    if (!books.length) {
+      results.replaceChildren(h('div', { class: 'cb-empty' },
+        h('p', { class: 'cb-empty__title' }, q ? 'No book matches your search' : 'The catalog is empty'),
+        h('p', {}, 'Create the book once, and every reader can then find it.'),
+        h('a', { class: 'cb-btn cb-btn--primary', href: createLink.getAttribute('href') }, icon('plus'), 'Create this book')));
+      return;
+    }
+    results.replaceChildren(h('ul', { class: 'items' }, books.map((b) => h('li', { class: 'item' },
+      coverEl(b),
+      h('div', { class: 'item__body' },
+        h('a', { class: 'item__title', href: `#/book/${b.id}` }, b.title),
+        h('span', { class: 'small muted' }, authorsLine(b)),
+        h('div', { class: 'cb-row' }, seriesBadge(b), b.language && h('span', { class: 'cb-badge' }, b.language.toUpperCase()))),
+      h('div', { class: 'item__actions' },
+        h('button', { class: 'cb-btn cb-btn--primary', type: 'button', onclick: () => openReadDialog({ book: b, onSaved: () => { location.hash = '#/'; } }) }, 'Add a read'))))));
+  }
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 250); });
+
+  ctx.main.replaceChildren(
+    head('Add a book'),
+    h('article', { class: 'cb-card' },
+      h('div', { class: 'cb-stack', style: 'padding:0' },
+        h('form', { class: 'search-row', role: 'search', onsubmit: (e) => { e.preventDefault(); run(); } },
+          h('label', { class: 'cb-field', style: 'flex:1 1 200px' }, h('span', { class: 'cb-field__label' }, 'Search the catalog'), input)),
+        results,
+        h('hr', { class: 'cb-divider' }),
+        h('div', { class: 'cb-row', style: 'padding:0' }, h('span', { class: 'muted' }, 'Not in the catalog?'), createLink))));
+  await run();
+  input.focus();
+}
+
+// ---------- Book form (create or edit) ----------
+
+const LANGS = [['fr', 'French'], ['en', 'English'], ['es', 'Spanish'], ['de', 'German'], ['it', 'Italian'], ['', 'Other / unknown']];
+
+export async function bookFormView(ctx, id) {
+  const editing = id != null;
+  const book = editing ? await get(`/api/books/${id}`) : {};
+  if (!editing) {
+    const t = new URLSearchParams(location.hash.split('?')[1] || '').get('title');
+    if (t) book.title = t;
+  }
+  ctx.setTitle(editing ? `Edit ${book.title}` : 'Create a book');
+
+  const f = {
+    title: h('input', { class: 'cb-input', name: 'title', required: true, maxlength: 300, value: book.title || '' }),
+    subtitle: h('input', { class: 'cb-input', name: 'subtitle', value: book.subtitle || '' }),
+    authors: h('textarea', { class: 'cb-textarea', name: 'authors', rows: 2 }, (book.authors || []).join('\n')),
+    series: h('input', { class: 'cb-input', name: 'series', value: book.series || '' }),
+    series_number: h('input', { class: 'cb-input', name: 'series_number', type: 'number', step: 'any', min: 0, value: book.series_number ?? '' }),
+    isbn13: h('input', { class: 'cb-input', name: 'isbn13', inputmode: 'numeric', autocomplete: 'off', value: book.isbn13 || '' }),
+    publisher: h('input', { class: 'cb-input', name: 'publisher', value: book.publisher || '' }),
+    published_date: h('input', { class: 'cb-input', name: 'published_date', placeholder: '2024 or 2024-05-17', value: book.published_date || '' }),
+    pages: h('input', { class: 'cb-input', name: 'pages', type: 'number', min: 1, max: 20000, value: book.pages ?? '' }),
+    language: h('select', { class: 'cb-select', name: 'language', value: book.language || (editing ? '' : 'fr') },
+      LANGS.map(([v, l]) => h('option', { value: v }, l))),
+    description: h('textarea', { class: 'cb-textarea', name: 'description', rows: 5 }, book.description || ''),
+  };
+  const field = (label, control, help) => h('label', { class: 'cb-field' }, h('span', { class: 'cb-field__label' }, label), control,
+    help && h('span', { class: 'cb-field__help' }, help));
+  const error = h('p', { class: 'form-error', role: 'alert', hidden: true });
+  const save = h('button', { class: 'cb-btn cb-btn--primary', type: 'submit' }, editing ? 'Save changes' : 'Create the book');
+
+  const form = h('form', { class: 'cb-stack', style: 'padding:0', novalidate: true },
+    field('Title', f.title),
+    h('div', { class: 'form-grid form-grid--2' },
+      field('Subtitle', f.subtitle),
+      field('Authors', f.authors, 'One author per line.')),
+    h('div', { class: 'form-grid form-grid--2' },
+      field('Series', f.series),
+      field('Number in the series', f.series_number, 'Leave empty if there is no series.')),
+    h('div', { class: 'form-grid form-grid--2' },
+      field('ISBN', f.isbn13, 'ISBN-10 or ISBN-13. Optional for old or self-published books.'),
+      field('Language', f.language)),
+    h('div', { class: 'form-grid form-grid--2' },
+      field('Publisher', f.publisher),
+      field('Publication date', f.published_date)),
+    field('Pages', f.pages),
+    field('Description', f.description),
+    error,
+    h('div', { class: 'form-actions' },
+      h('a', { class: 'cb-btn cb-btn--ghost', href: editing ? `#/book/${id}` : '#/add' }, 'Cancel'), save));
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    error.hidden = true;
+    const num = (el) => (el.value.trim() === '' ? null : Number(el.value));
+    const body = {
+      title: f.title.value, subtitle: f.subtitle.value,
+      authors: f.authors.value.split('\n').map((s) => s.trim()).filter(Boolean),
+      series: f.series.value, series_number: num(f.series_number),
+      isbn13: f.isbn13.value, publisher: f.publisher.value, published_date: f.published_date.value,
+      pages: num(f.pages), language: f.language.value, description: f.description.value,
+    };
+    if (body.series_number != null && Number.isNaN(body.series_number)) body.series_number = null;
+    if (body.pages != null && !Number.isInteger(body.pages)) {
+      error.textContent = 'Enter the number of pages as a whole number.';
+      error.hidden = false;
+      return;
+    }
+    save.disabled = true;
+    save.setAttribute('aria-busy', 'true');
+    try {
+      const saved = editing ? await put(`/api/books/${id}`, body) : await post('/api/books', body);
+      toast(editing ? 'Book updated.' : 'Book created.');
+      location.hash = `#/book/${saved.id}`;
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+      save.disabled = false;
+      save.removeAttribute('aria-busy');
+    }
+  });
+
+  ctx.main.replaceChildren(
+    head(editing ? 'Edit the book' : 'Create a book', editing ? book.title : 'Everyone will be able to find it in the catalog'),
+    h('article', { class: 'cb-card' }, form));
+  f.title.focus();
+}
+
+// ---------- Book sheet ----------
+
+export async function bookSheetView(ctx, id) {
+  const b = await get(`/api/books/${id}`);
+  ctx.setTitle(b.title);
+  const facts = [
+    ['Authors', b.authors.length ? b.authors.join(', ') : null],
+    ['Series', b.series ? `${b.series}${b.series_number != null ? `, number ${b.series_number}` : ''}` : null],
+    ['Publisher', b.publisher],
+    ['Published', b.published_date && (fmtDay(b.published_date))],
+    ['Pages', b.pages],
+    ['Language', b.language && b.language.toUpperCase()],
+    ['ISBN', b.isbn13],
+  ].filter(([, v]) => v != null && v !== '');
+
+  ctx.main.replaceChildren(
+    h('div', { class: 'page-head' }, h('a', { class: 'cb-link small', href: '#/add' }, 'Add a book')),
+    h('article', { class: 'cb-card' },
+      h('div', { class: 'sheet' },
+        coverEl(b, true),
+        h('div', { class: 'cb-stack', style: 'padding:0' },
+          h('div', {},
+            h('h1', { class: 'cb-card__title', style: 'margin-bottom:var(--space-1)' }, b.title),
+            b.subtitle && h('p', { class: 'h2 muted', style: 'margin:0' }, b.subtitle)),
+          h('div', { class: 'cb-row', style: 'padding:0' }, seriesBadge(b)),
+          h('div', { class: 'cb-row', style: 'padding:0' },
+            h('button', { class: 'cb-btn cb-btn--primary', type: 'button', onclick: () => openReadDialog({ book: b, onSaved: () => { location.hash = '#/'; } }) }, 'Add a read'),
+            h('a', { class: 'cb-btn cb-btn--ghost', href: `#/book/${b.id}/edit` }, icon('edit'), 'Edit the book')))),
+      h('hr', { class: 'cb-divider' }),
+      h('section', { class: 'cb-section' },
+        h('div', { class: 'cb-section__head' }, h('h2', { class: 'cb-section__title' }, 'Details')),
+        h('dl', { class: 'facts' }, facts.map(([k, v]) => [h('dt', {}, k), h('dd', {}, String(v))]))),
+      b.description && [
+        h('hr', { class: 'cb-divider' }),
+        h('section', { class: 'cb-section' },
+          h('div', { class: 'cb-section__head' }, h('h2', { class: 'cb-section__title' }, 'Description')),
+          h('p', { class: 'prose' }, b.description))]));
+}

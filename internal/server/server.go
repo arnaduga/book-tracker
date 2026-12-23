@@ -40,6 +40,7 @@ func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /healthz", s.handleHealth)
+	mux.HandleFunc("GET /api/config", s.handleConfig)
 	mux.HandleFunc("GET /api/me", s.requireUser(s.handleMe))
 	mux.HandleFunc("GET /api/users", s.requireUser(s.handleListUsers))
 	mux.HandleFunc("GET /api/books", s.requireUser(s.handleSearchBooks))
@@ -107,6 +108,11 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Write([]byte("ok"))
+}
+
+// handleConfig tells the (unauthenticated) front-end how sign-in works.
+func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]bool{"dev_login": s.cfg.DevLogin})
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request, u store.User) {

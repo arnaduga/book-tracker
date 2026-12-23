@@ -1,0 +1,76 @@
+/* App-specific layout on top of the Crème brutaliste tokens and components.
+   Rules: tokens only, no hard-coded colors, spacing from the token scale. */
+
+[hidden] { display: none !important; }
+
+/* Shell: the sidebar sticks to the window edge, only .main is centered. */
+.shell { display: grid; min-height: calc(100vh - var(--header-height)); }
+.shell > .cb-sidebar { display: none; }
+@media (min-width: 1200px) {
+  .shell { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
+  .shell > .cb-sidebar { display: flex; position: sticky; top: var(--header-height); height: calc(100vh - var(--header-height)); }
+  .menu-btn { display: none; }
+}
+.main { width: 100%; max-width: var(--content-max); margin: 0 auto; box-sizing: border-box;
+  padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-4); }
+@media (min-width: 640px) { .main { padding: var(--space-4); } }
+.main:focus { outline: none; }
+
+.page-head { display: flex; flex-direction: column; gap: var(--space-2); }
+.page-head h1 { margin: 0; }
+.muted { color: var(--ink-muted); }
+.drawer-backdrop { position: fixed; inset: 0; z-index: var(--z-overlay); background: var(--overlay); }
+.cb-drawer { background: var(--bg); overflow-y: auto; }
+
+/* Dialogs use the native <dialog> element (focus trap, Escape, focus restore). */
+dialog.cb-dialog { color: var(--ink); margin: auto; }
+dialog.cb-dialog::backdrop { background: var(--overlay); }
+
+/* Lists of reads / books */
+.items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.item { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-4) 0;
+  border-bottom: var(--border-thin) solid var(--hairline); }
+.item:last-child { border-bottom: 0; padding-bottom: 0; }
+.item:first-child { padding-top: 0; }
+.item__body { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.item__title { font-weight: 700; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.item__title:hover { text-decoration: underline; }
+.item__actions { grid-column: 2; display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1); }
+.item .cb-row { padding: 0; gap: var(--space-2); }
+
+.cover { width: 56px; aspect-ratio: 2 / 3; box-sizing: border-box; border: var(--border-strong) solid var(--line);
+  border-radius: var(--radius-sm); background: var(--lavender); display: grid; place-items: center;
+  font-weight: 800; font-size: 18px; overflow: hidden; }
+.cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover--lg { width: 120px; }
+
+/* Forms */
+.form-grid { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .form-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.form-grid .cb-field { margin: 0; }
+.cb-input, .cb-select, .cb-textarea { width: 100%; box-sizing: border-box; }
+.form-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
+.cb-field__error:empty { display: none; }
+.form-error { margin: 0; padding: var(--space-3); border-radius: var(--radius-sm); background: var(--rose);
+  border: var(--border-thin) solid var(--line); color: var(--ink); }
+
+/* Book sheet */
+.sheet { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .sheet { grid-template-columns: auto minmax(0, 1fr); } }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; }
+.facts dt { color: var(--ink-muted); font-size: 11px; line-height: 24px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.prose { max-width: 68ch; white-space: pre-line; margin: 0; }
+
+.search-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.search-row .cb-input { flex: 1 1 200px; }
+
+.toasts { position: fixed; z-index: var(--z-toast); right: var(--space-4); bottom: var(--space-4); left: var(--space-4);
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-2); pointer-events: none;
+  max-height: calc(100vh - 2 * var(--space-4)); overflow: hidden; }
+.toasts .cb-toast { pointer-events: auto; }
+@media (min-width: 640px) { .toasts { left: auto; align-items: flex-end; } }
+
+.login { max-width: 480px; margin: var(--space-8) auto; padding: 0 var(--space-4); }
+.user-chip { display: none; align-items: center; gap: var(--space-2); font-size: 13px; }
+@media (min-width: 640px) { .user-chip { display: inline-flex; } }
