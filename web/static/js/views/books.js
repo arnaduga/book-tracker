@@ -1,6 +1,7 @@
 import { h, icon, toast, fmtDay } from '../dom.js';
 import { get, post, put } from '../api.js';
 import { t } from '../i18n.js';
+import { openScanner } from '../scan.js';
 import { coverEl, authorsLine, seriesBadge, openReadDialog } from './reads.js';
 
 function head(title, eyebrow) {
@@ -16,6 +17,16 @@ export async function addBookView(ctx) {
   const input = h('input', { class: 'cb-input', type: 'search', name: 'q', autocomplete: 'off', placeholder: t('add.placeholder') });
   const results = h('div', { 'aria-live': 'polite' });
   const createLink = h('a', { class: 'cb-btn cb-btn--secondary', href: '#/book/new' }, icon('plus'), t('add.createNew'));
+
+  // A scanned barcode goes straight to the book: its sheet if the catalog has it, else the creation form.
+  async function onScanned(isbn) {
+    toast(t('scan.found', { isbn }));
+    try {
+      const res = await get(`/api/lookup?isbn=${isbn}`);
+      if (res.existing) { location.hash = `#/book/${res.existing.id}`; return; }
+    } catch { /* the form will show the lookup error */ }
+    location.hash = `#/book/new?isbn=${isbn}`;
+  }
 
   let timer;
   let seq = 0;
@@ -57,8 +68,9 @@ export async function addBookView(ctx) {
     head(t('add.title')),
     h('article', { class: 'cb-card' },
       h('div', { class: 'cb-stack', style: 'padding:0' },
-        h('form', { class: 'search-row', role: 'search', onsubmit: (e) => { e.preventDefault(); run(); } },
-          h('label', { class: 'cb-field', style: 'flex:1 1 200px' }, h('span', { class: 'cb-field__label' }, t('add.search')), input)),
+        h('form', { class: 'search-row', role: 'search', style: 'align-items:flex-end', onsubmit: (e) => { e.preventDefault(); run(); } },
+          h('label', { class: 'cb-field', style: 'flex:1 1 200px' }, h('span', { class: 'cb-field__label' }, t('add.search')), input),
+          h('button', { class: 'cb-btn cb-btn--secondary', type: 'button', onclick: () => openScanner(onScanned) }, icon('scan'), t('scan.button'))),
         results,
         h('hr', { class: 'cb-divider' }),
         h('div', { class: 'cb-row', style: 'padding:0' }, h('span', { class: 'muted' }, t('add.notInCatalog')), createLink))));
@@ -135,12 +147,14 @@ export async function bookFormView(ctx, id) {
       lookupBtn.removeAttribute('aria-busy');
     }
   }
+  const scanBtn = h('button', { class: 'cb-btn cb-btn--icon', type: 'button', 'aria-label': t('scan.button') }, icon('scan'));
+  scanBtn.addEventListener('click', () => openScanner((isbn) => { f.isbn13.value = isbn; toast(t('scan.found', { isbn })); runLookup(); }));
   lookupBtn.addEventListener('click', runLookup);
   f.isbn13.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runLookup(); } });
 
   const isbnField = h('div', { class: 'cb-field' },
     h('label', { class: 'cb-field__label', for: 'isbn' }, t('book.isbn')),
-    h('div', { class: 'search-row' }, f.isbn13, lookupBtn),
+    h('div', { class: 'search-row' }, f.isbn13, scanBtn, lookupBtn),
     h('span', { class: 'cb-field__help' }, t('book.isbnHelp')));
   f.isbn13.id = 'isbn';
 

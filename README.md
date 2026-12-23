@@ -25,6 +25,14 @@ Google Books needs an API key (anonymous requests have a zero quota). Put it in 
 file (see `.env.example`) for `make run`, or in `GOOGLE_BOOKS_API_KEY` / `BT_GOOGLE_BOOKS_API_KEY`.
 Without it, that source is skipped and the other two still work.
 
+## Barcode scanning
+
+The add page and the book form have a **Scan a barcode** button. It uses the browser's native
+`BarcodeDetector` when available (Chrome, Android) and otherwise the vendored ZXing library
+(`web/static/vendor/zxing`, loaded on demand; Safari, Firefox). The camera only works on a secure page:
+HTTPS, or `localhost`. To test from a phone against your dev machine, use an HTTPS tunnel or the
+cluster deployment.
+
 ## Languages
 
 The UI is available in French and English. By default it follows the browser language (`navigator.languages`)
