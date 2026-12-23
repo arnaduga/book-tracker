@@ -1,0 +1,149 @@
+// Package server holds the HTTP layer: routing, sessions, JSON API and static files.
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"log"
+	"net/http"
+	"time"
+
+	"github.com/arnaud/book-tracker/internal/store"
+)
+
+const (
+	cookieName = "session"
+	sessionTTL = 30 * 24 * time.Hour
+)
+
+// Config is the server configuration.
+type Config struct {
+	// DevLogin enables /auth/dev, a passwordless login for local development.
+	// It must never be enabled in production.
+	DevLogin bool
+	// SecureCookies sets the Secure flag on the session cookie (true behind HTTPS).
+	SecureCookies bool
+}
+
+// Server wires the store, the config and the static assets together.
+type Server struct {
+	store *store.Store
+	cfg   Config
+	web   fs.FS
+}
+
+// New builds the HTTP handler.
+func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
+	s := &Server{store: st, cfg: cfg, web: web}
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("GET /healthz", s.handleHealth)
+	mux.HandleFunc("GET /api/me", s.requireUser(s.handleMe))
+	mux.HandleFunc("POST /auth/logout", s.handleLogout)
+	if cfg.DevLogin {
+		log.Println("WARNING: dev login enabled (/auth/dev)")
+		mux.HandleFunc("GET /auth/dev", s.handleDevLogin)
+	}
+	mux.Handle("/", http.FileServerFS(web))
+
+	return securityHeaders(mux)
+}
+
+type userHandler func(w http.ResponseWriter, r *http.Request, u store.User)
+
+// requireUser rejects requests without a valid session with 401.
+func (s *Server) requireUser(h userHandler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		u, err := s.currentUser(r)
+		if err != nil {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthenticated"})
+			return
+		}
+		h(w, r, u)
+	}
+}
+
+func (s *Server) currentUser(r *http.Request) (store.User, error) {
+	c, err := r.Cookie(cookieName)
+	if err != nil {
+		return store.User{}, store.ErrNoSession
+	}
+	return s.store.UserBySession(c.Value)
+}
+
+func (s *Server) startSession(w http.ResponseWriter, u store.User) error {
+	token, expires, err := s.store.CreateSession(u.ID, sessionTTL)
+	if err != nil {
+		return err
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     cookieName,
+		Value:    token,
+		Path:     "/",
+		Expires:  expires,
+		HttpOnly: true,
+		Secure:   s.cfg.SecureCookies,
+		SameSite: http.SameSiteLaxMode,
+	})
+	return nil
+}
+
+func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if err := s.store.DB.PingContext(ctx); err != nil {
+		http.Error(w, "db unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	w.Write([]byte("ok"))
+}
+
+func (s *Server) handleMe(w http.ResponseWriter, r *http.Request, u store.User) {
+	writeJSON(w, http.StatusOK, u)
+}
+
+func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(cookieName); err == nil {
+		_ = s.store.DeleteSession(c.Value)
+	}
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.cfg.SecureCookies, SameSite: http.SameSiteLaxMode})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleDevLogin logs in as ?name=... (default "dev"), creating the user if needed.
+func (s *Server) handleDevLogin(w http.ResponseWriter, r *http.Request) {
+	name := r.URL.Query().Get("name")
+	if name == "" {
+		name = "dev"
+	}
+	u, err := s.store.UpsertUser("dev:"+name, name, "")
+	if err == nil {
+		err = s.startSession(w, u)
+	}
+	if err != nil {
+		log.Printf("dev login: %v", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(v); err != nil && !errors.Is(err, context.Canceled) {
+		log.Printf("write json: %v", err)
+	}
+}
+
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "same-origin")
+		h.Set("X-Frame-Options", "DENY")
+		next.ServeHTTP(w, r)
+	})
+}

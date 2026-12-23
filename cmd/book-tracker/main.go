@@ -1,0 +1,77 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
+
+	"github.com/arnaud/book-tracker/internal/server"
+	"github.com/arnaud/book-tracker/internal/store"
+	"github.com/arnaud/book-tracker/web"
+)
+
+func main() {
+	addr := env("BT_ADDR", ":8080")
+	dataDir := env("BT_DATA_DIR", "./data")
+
+	if err := os.MkdirAll(filepath.Join(dataDir, "covers"), 0o755); err != nil {
+		log.Fatal(err)
+	}
+	st, err := store.Open(filepath.Join(dataDir, "book-tracker.db"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer st.Close()
+
+	assets, err := fs.Sub(web.Files, "static")
+	if err != nil {
+		log.Fatal(err)
+	}
+	handler := server.New(st, server.Config{
+		DevLogin:      env("BT_DEV_LOGIN", "") == "1",
+		SecureCookies: env("BT_SECURE_COOKIES", "") == "1",
+	}, assets)
+
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+
+	go func() {
+		for range time.Tick(time.Hour) {
+			if err := st.PurgeExpiredSessions(); err != nil {
+				log.Printf("purge sessions: %v", err)
+			}
+		}
+	}()
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		<-ctx.Done()
+		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		srv.Shutdown(shutdown)
+	}()
+
+	log.Printf("listening on %s (data: %s)", addr, dataDir)
+	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		log.Fatal(err)
+	}
+}
+
+func env(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
