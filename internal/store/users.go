@@ -89,10 +89,48 @@ func (s *Store) DeleteSession(token string) error {
 	return err
 }
 
-// PurgeExpiredSessions deletes sessions past their expiry.
+// PurgeExpiredSessions deletes sessions and pending logins past their expiry.
 func (s *Store) PurgeExpiredSessions() error {
-	_, err := s.DB.Exec(`DELETE FROM sessions WHERE expires_at <= ?`, time.Now().UTC().Format(time.RFC3339))
+	now := time.Now().UTC().Format(time.RFC3339)
+	if _, err := s.DB.Exec(`DELETE FROM login_states WHERE expires_at <= ?`, now); err != nil {
+		return err
+	}
+	_, err := s.DB.Exec(`DELETE FROM sessions WHERE expires_at <= ?`, now)
 	return err
+}
+
+// SaveLoginState remembers an in-flight OIDC login for ttl.
+func (s *Store) SaveLoginState(state, verifier, nonce string, ttl time.Duration) error {
+	_, err := s.DB.Exec(`INSERT INTO login_states (state, verifier, nonce, expires_at) VALUES (?, ?, ?, ?)`,
+		state, verifier, nonce, time.Now().UTC().Add(ttl).Format(time.RFC3339))
+	return err
+}
+
+// TakeLoginState returns and deletes the login state (single use). ErrNotFound if unknown or expired.
+func (s *Store) TakeLoginState(state string) (verifier, nonce string, err error) {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return "", "", err
+	}
+	defer tx.Rollback()
+	var expires string
+	err = tx.QueryRow(`SELECT verifier, nonce, expires_at FROM login_states WHERE state = ?`, state).Scan(&verifier, &nonce, &expires)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", ErrNotFound
+	}
+	if err != nil {
+		return "", "", err
+	}
+	if _, err := tx.Exec(`DELETE FROM login_states WHERE state = ?`, state); err != nil {
+		return "", "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", "", err
+	}
+	if expires <= time.Now().UTC().Format(time.RFC3339) {
+		return "", "", ErrNotFound
+	}
+	return verifier, nonce, nil
 }
 
 // ErrNoSession means the session token is missing, unknown or expired.

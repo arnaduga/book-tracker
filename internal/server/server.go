@@ -32,6 +32,8 @@ type Config struct {
 	GoogleBooksAPIKey string
 	// Providers overrides the metadata sources (tests). Default: BnF, Google Books, Open Library.
 	Providers []lookup.Provider
+	// OIDC enables sign-in through an OpenID Connect provider (nil: only the dev login, if enabled).
+	OIDC *OIDCConfig
 	// Covers overrides the cover downloader (tests).
 	Covers *CoverStore
 }
@@ -43,6 +45,7 @@ type Server struct {
 	web       fs.FS
 	providers []lookup.Provider
 	covers    *CoverStore
+	oidc      *oidcClient
 }
 
 // New builds the HTTP handler.
@@ -54,6 +57,9 @@ func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
 			lookup.GoogleBooks{APIKey: cfg.GoogleBooksAPIKey},
 			lookup.OpenLibrary{},
 		}
+	}
+	if cfg.OIDC != nil {
+		s.oidc = &oidcClient{cfg: *cfg.OIDC}
 	}
 	if s.covers == nil && cfg.CoversDir != "" {
 		s.covers = NewCoverStore(cfg.CoversDir)
@@ -78,6 +84,10 @@ func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
 	mux.HandleFunc("PUT /api/reads/{id}", s.requireUser(s.handleUpdateRead))
 	mux.HandleFunc("DELETE /api/reads/{id}", s.requireUser(s.handleDeleteRead))
 	mux.HandleFunc("POST /auth/logout", s.handleLogout)
+	if s.oidc != nil {
+		mux.HandleFunc("GET /auth/login", s.handleLogin)
+		mux.HandleFunc("GET /auth/callback", s.handleCallback)
+	}
 	if cfg.DevLogin {
 		log.Println("WARNING: dev login enabled (/auth/dev)")
 		mux.HandleFunc("GET /auth/dev", s.handleDevLogin)
@@ -143,7 +153,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 // handleConfig tells the (unauthenticated) front-end how sign-in works.
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]bool{"dev_login": s.cfg.DevLogin})
+	writeJSON(w, http.StatusOK, map[string]bool{"dev_login": s.cfg.DevLogin, "oidc": s.oidc != nil})
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request, u store.User) {

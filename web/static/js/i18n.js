@@ -12,6 +12,9 @@ const fr = {
   'login.intro': 'Note les livres que tu lis, suis ton rythme et compare-toi aux autres lecteurs.',
   'login.devUser': 'Utilisateur de développement',
   'login.devHelp': 'Pour les tests en local. N’importe quel nom fonctionne et crée l’utilisateur.',
+  'login.oidc': 'Se connecter avec pocket-id',
+  'login.err.failed': 'La connexion a échoué. Réessaie.', 'login.err.denied': 'La connexion a été refusée.',
+  'login.err.expired': 'La tentative de connexion a expiré. Réessaie.', 'login.err.unavailable': 'Le service d’identité est injoignable pour le moment. Réessaie dans un instant.',
   'login.submit': 'Se connecter', 'login.notConfigured': 'La connexion n’est pas encore configurée.',
 
   'common.cancel': 'Annuler', 'common.dismiss': 'Fermer', 'common.finished': 'Terminé', 'common.reading': 'En cours',
@@ -142,6 +145,9 @@ const en = {
   'login.intro': 'Log the books you read, track your pace and compare with other readers.',
   'login.devUser': 'Development user',
   'login.devHelp': 'Local testing only. Any name works and creates the user.',
+  'login.oidc': 'Sign in with pocket-id',
+  'login.err.failed': 'Sign-in failed. Please try again.', 'login.err.denied': 'Sign-in was denied.',
+  'login.err.expired': 'The sign-in attempt expired. Please try again.', 'login.err.unavailable': 'The identity service is unreachable right now. Try again in a moment.',
   'login.submit': 'Sign in', 'login.notConfigured': 'Sign-in is not configured yet.',
 
   'common.cancel': 'Cancel', 'common.dismiss': 'Dismiss', 'common.finished': 'Finished', 'common.reading': 'Reading',

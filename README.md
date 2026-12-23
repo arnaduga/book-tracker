@@ -76,3 +76,31 @@ header) and mirrored in `localStorage` so the right theme is applied before the 
 - `internal/store`: SQLite access and migrations (`migrations/NNN_name.sql`, applied at startup)
 - `internal/server`: HTTP routing, sessions, JSON API
 - `web/static`: the frontend, embedded in the binary
+
+## Sign-in with pocket-id (OIDC)
+
+The app uses authorization code + PKCE; sessions are server-side (HttpOnly cookie). In pocket-id, create an
+OIDC client with the callback URL `https://<your-app-url>/auth/callback`, then set:
+
+| Variable | Meaning |
+|---|---|
+| `BT_OIDC_ISSUER` | pocket-id base URL, e.g. `https://id.example.org` |
+| `BT_OIDC_CLIENT_ID` | client id |
+| `BT_OIDC_CLIENT_SECRET` | client secret (omit for a public client) |
+| `BT_PUBLIC_URL` | public URL of this app; if `https://`, cookies are `Secure` |
+
+Users are matched on the OIDC `sub` claim; the display name comes from `name`, `preferred_username` or the email.
+`BT_DEV_LOGIN=1` can stay on locally next to OIDC; never set it in production.
+
+## Deploy
+
+```sh
+docker build -t <registry>/book-tracker:latest . && docker push <registry>/book-tracker:latest
+# edit the CHANGE_ME values in deploy/k8s/book-tracker.yaml, then:
+kubectl -n book-tracker create secret generic book-tracker \
+  --from-literal=BT_OIDC_CLIENT_SECRET=... --from-literal=GOOGLE_BOOKS_API_KEY=...
+kubectl apply -f deploy/k8s/book-tracker.yaml
+```
+
+One replica with `Recreate` (SQLite has a single writer); data and covers live on the Longhorn volume at `/data`.
+The manifest has no Ingress: expose the `book-tracker` service with your usual ingress/route over HTTPS.

@@ -1,5 +1,5 @@
 import { h, icon, toast } from './dom.js';
-import { t, setLanguage } from './i18n.js';
+import { t, setLanguage, hasKey } from './i18n.js';
 import { settingsView } from './views/settings.js';
 import { statsView, readerStatsView } from './views/stats.js';
 import { applyTheme, isDark, onThemeChange } from './theme.js';
@@ -170,26 +170,37 @@ async function route() {
   location.hash = '#/';
 }
 
-function showLogin(config = { dev_login: false }) {
+function showLogin(config = { dev_login: false, oidc: false }) {
   state.me = null;
   setTitle(t('login.title'));
   const card = h('article', { class: 'cb-card' },
     h('h1', { class: 'cb-card__title' }, t('app.name.a'), h('span', { class: 'cb-mark' }, t('app.name.b'))),
     h('p', { class: 'cb-card__text' }, t('login.intro')));
+  // The provider redirects back with ?login_error=<code>; show it once and clean the address bar.
+  const failure = new URLSearchParams(location.search).get('login_error');
+  if (failure) {
+    history.replaceState(null, '', location.pathname + location.hash);
+    card.append(h('p', { class: 'cb-field__error', role: 'alert' }, t(hasKey(`login.err.${failure}`) ? `login.err.${failure}` : 'login.err.failed')));
+  }
+  if (config.oidc) {
+    card.append(h('div', { style: 'padding:var(--space-4) 0 0' },
+      h('a', { class: `cb-btn ${config.dev_login ? 'cb-btn--secondary' : 'cb-btn--primary'}`, href: '/auth/login' }, t('login.oidc'))));
+  }
   if (config.dev_login) {
     const input = h('input', { class: 'cb-input', name: 'name', value: 'alice', autocomplete: 'off', required: true });
     card.append(h('form', { class: 'cb-stack', style: 'padding:var(--space-4) 0 0', method: 'get', action: '/auth/dev' },
       h('label', { class: 'cb-field' }, h('span', { class: 'cb-field__label' }, t('login.devUser')), input,
         h('span', { class: 'cb-field__help' }, t('login.devHelp'))),
-      h('button', { class: 'cb-btn cb-btn--primary', type: 'submit' }, t('login.submit'))));
-  } else {
+      h('button', { class: `cb-btn ${config.oidc ? 'cb-btn--secondary' : 'cb-btn--primary'}`, type: 'submit' }, t('login.submit'))));
+  }
+  if (!config.dev_login && !config.oidc) {
     card.append(h('p', { class: 'cb-field__error' }, t('login.notConfigured')));
   }
   app.replaceChildren(h('main', { class: 'login' }, card));
 }
 
 async function boot() {
-  let config = { dev_login: false };
+  let config = { dev_login: false, oidc: false };
   try { config = await get('/api/config'); } catch { /* keep defaults */ }
   try { setLanguage(localStorage.getItem('lang')); } catch { /* private mode */ }
   try {

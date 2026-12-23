@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -41,9 +42,12 @@ func main() {
 		}
 		assets = sub
 	}
+	oidcCfg := oidcFromEnv()
 	handler := server.New(st, server.Config{
-		DevLogin:      env("BT_DEV_LOGIN", "") == "1",
-		SecureCookies: env("BT_SECURE_COOKIES", "") == "1",
+		OIDC:     oidcCfg,
+		DevLogin: env("BT_DEV_LOGIN", "") == "1",
+		// Cookies are Secure whenever the public URL is https (or when forced).
+		SecureCookies: env("BT_SECURE_COOKIES", "") == "1" || strings.HasPrefix(env("BT_PUBLIC_URL", ""), "https://"),
 		CoversDir:     filepath.Join(dataDir, "covers"),
 		// BT_GOOGLE_BOOKS_API_KEY wins; GOOGLE_BOOKS_API_KEY is accepted too.
 		GoogleBooksAPIKey: env("BT_GOOGLE_BOOKS_API_KEY", env("GOOGLE_BOOKS_API_KEY", "")),
@@ -84,4 +88,23 @@ func env(key, def string) string {
 		return v
 	}
 	return def
+}
+
+// oidcFromEnv reads the OIDC settings. It returns nil when none is set, and stops the program when
+// the configuration is only partly there (better than silently running without sign-in).
+func oidcFromEnv() *server.OIDCConfig {
+	c := server.OIDCConfig{
+		Issuer:       strings.TrimRight(env("BT_OIDC_ISSUER", ""), "/"),
+		ClientID:     env("BT_OIDC_CLIENT_ID", ""),
+		ClientSecret: env("BT_OIDC_CLIENT_SECRET", ""),
+		PublicURL:    env("BT_PUBLIC_URL", ""),
+	}
+	if c.Issuer == "" && c.ClientID == "" && c.ClientSecret == "" {
+		return nil
+	}
+	if c.Issuer == "" || c.ClientID == "" || c.PublicURL == "" {
+		log.Fatal("OIDC needs BT_OIDC_ISSUER, BT_OIDC_CLIENT_ID and BT_PUBLIC_URL (BT_OIDC_CLIENT_SECRET is optional for a public client)")
+	}
+	log.Printf("OIDC sign-in enabled (issuer %s, redirect %s/auth/callback)", c.Issuer, strings.TrimRight(c.PublicURL, "/"))
+	return &c
 }
