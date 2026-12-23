@@ -10,10 +10,10 @@ make run     # http://localhost:8080, data in ./data
 make test
 ```
 
-`make run` enables the dev login: open <http://localhost:8080/auth/dev?name=alice> to
-sign in as `alice` (any name works; the user is created on first use). Use several names
-(in different browsers or private windows) to test the multi-user side.
-The dev login is off unless `BT_DEV_LOGIN=1` and must never be enabled in production.
+Sign-in goes through pocket-id (see below). For local work without an identity provider, an optional
+passwordless dev login exists: add `BT_DEV_LOGIN=1` to `.env`, then the login page shows a name field
+(any name works; the user is created on first use), handy to test the multi-user side in several browsers.
+It is off by default and must never be enabled in production.
 
 ## Book lookup by ISBN
 
@@ -67,7 +67,7 @@ header) and mirrored in `localStorage` so the right theme is applied before the 
 | `BT_DATA_DIR` | `./data` | SQLite database and covers |
 | `BT_WEB_DIR` | unset | Serve the front-end from this directory instead of the embedded copy (development) |
 | `GOOGLE_BOOKS_API_KEY` | unset | Enables the Google Books source (`BT_GOOGLE_BOOKS_API_KEY` also works) |
-| `BT_DEV_LOGIN` | unset | `1` enables `/auth/dev` |
+| `BT_DEV_LOGIN` | unset | `1` enables the passwordless dev login (`/auth/dev`); local use only |
 | `BT_SECURE_COOKIES` | unset | `1` sets the Secure flag on the session cookie (use behind HTTPS) |
 
 ## Layout
@@ -92,7 +92,7 @@ OIDC client with the callback URL `https://<your-app-url>/auth/callback`, then s
 | `BT_PUBLIC_URL` | public URL of this app; if `https://`, cookies are `Secure` |
 
 Users are matched on the OIDC `sub` claim; the display name comes from `display_name` (pocket-id "Display name"), `name`, `preferred_username` or the email.
-`BT_DEV_LOGIN=1` can stay on locally next to OIDC; never set it in production.
+`BT_DEV_LOGIN=1` can stay on locally next to OIDC (the page then offers both); never set it in production.
 
 ## Deploy
 
