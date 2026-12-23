@@ -1,7 +1,10 @@
+import { t, hasKey } from './i18n.js';
+
 export class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, code = '') {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -15,12 +18,15 @@ export async function api(method, path, body) {
       credentials: 'same-origin',
     });
   } catch {
-    throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.');
+    throw new ApiError(0, t('err.network'));
   }
   if (res.status === 204) return null;
   let data = null;
   try { data = await res.json(); } catch { /* non-JSON body */ }
-  if (!res.ok) throw new ApiError(res.status, (data && data.error) || 'Something went wrong. Try again.');
+  if (!res.ok) {
+    const code = (data && data.code) || '';
+    throw new ApiError(res.status, hasKey(`api.${code}`) ? t(`api.${code}`) : t('err.generic'), code);
+  }
   return data;
 }
 

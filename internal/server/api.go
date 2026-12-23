@@ -20,27 +20,30 @@ var (
 	partRe = regexp.MustCompile(`^\d{4}(-\d{2}(-\d{2})?)?$`)
 )
 
+// apiError carries a stable machine-readable Code (translated by the front-end)
+// and an English Msg used as a fallback.
 type apiError struct {
 	Status int
+	Code   string
 	Msg    string
 }
 
 func (e apiError) Error() string { return e.Msg }
 
-func badRequest(msg string) error { return apiError{http.StatusBadRequest, msg} }
+func badRequest(code, msg string) error { return apiError{http.StatusBadRequest, code, msg} }
 
 func fail(w http.ResponseWriter, err error) {
 	var ae apiError
 	switch {
 	case errors.As(err, &ae):
-		writeJSON(w, ae.Status, map[string]string{"error": ae.Msg})
+		writeJSON(w, ae.Status, map[string]string{"code": ae.Code, "error": ae.Msg})
 	case errors.Is(err, store.ErrNotFound):
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Not found."})
+		writeJSON(w, http.StatusNotFound, map[string]string{"code": "not_found", "error": "Not found."})
 	case errors.Is(err, store.ErrDuplicateISBN):
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "A book with this ISBN already exists in the catalog."})
+		writeJSON(w, http.StatusConflict, map[string]string{"code": "duplicate_isbn", "error": "A book with this ISBN already exists in the catalog."})
 	default:
 		log.Printf("internal error: %v", err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Something went wrong on the server."})
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"code": "internal", "error": "Something went wrong on the server."})
 	}
 }
 
@@ -49,7 +52,7 @@ func decode(w http.ResponseWriter, r *http.Request, v any) error {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
-		return badRequest("The request body is not valid JSON.")
+		return badRequest("invalid_json", "The request body is not valid JSON.")
 	}
 	return nil
 }
@@ -74,35 +77,35 @@ func validDay(s string) bool {
 func validateBook(b *store.Book) error {
 	b.Title = strings.TrimSpace(b.Title)
 	if b.Title == "" {
-		return badRequest("The title is required.")
+		return badRequest("title_required", "The title is required.")
 	}
 	if len(b.Title) > 300 || len(b.Description) > 10000 {
-		return badRequest("The title or description is too long.")
+		return badRequest("text_too_long", "The title or description is too long.")
 	}
 	if strings.TrimSpace(b.ISBN13) != "" {
 		isbn := normalizeISBN(b.ISBN13)
 		if isbn == "" {
-			return badRequest("This ISBN is not valid. Check the digits and try again.")
+			return badRequest("isbn_invalid", "This ISBN is not valid. Check the digits and try again.")
 		}
 		b.ISBN13 = isbn
 	} else {
 		b.ISBN13 = ""
 	}
 	if b.PublishedDate = strings.TrimSpace(b.PublishedDate); b.PublishedDate != "" && !partRe.MatchString(b.PublishedDate) {
-		return badRequest("The publication date must look like 2024, 2024-05 or 2024-05-17.")
+		return badRequest("published_date_invalid", "The publication date must look like 2024, 2024-05 or 2024-05-17.")
 	}
 	if b.Pages != nil && (*b.Pages <= 0 || *b.Pages > 20000) {
-		return badRequest("The number of pages must be between 1 and 20000.")
+		return badRequest("pages_invalid", "The number of pages must be between 1 and 20000.")
 	}
 	if b.SeriesNumber != nil && *b.SeriesNumber < 0 {
-		return badRequest("The number in the series cannot be negative.")
+		return badRequest("series_number_invalid", "The number in the series cannot be negative.")
 	}
 	if b.Series == "" {
 		b.SeriesNumber = nil
 	}
 	b.Language = cleanLang(b.Language)
 	if len(b.Authors) > 20 {
-		return badRequest("Too many authors.")
+		return badRequest("too_many_authors", "Too many authors.")
 	}
 	return nil
 }
@@ -189,7 +192,7 @@ func (s *Server) handleListReads(w http.ResponseWriter, r *http.Request, u store
 	if q := r.URL.Query().Get("user"); q != "" {
 		id, err := strconv.ParseInt(q, 10, 64)
 		if err != nil {
-			fail(w, badRequest("Invalid user."))
+			fail(w, badRequest("invalid_user", "Invalid user."))
 			return
 		}
 		if _, err := s.store.GetUser(id); err != nil {
@@ -214,19 +217,19 @@ type readInput struct {
 
 func (in *readInput) validate() error {
 	if !validDay(in.StartedOn) {
-		return badRequest("Enter the start date as a valid day.")
+		return badRequest("start_date_invalid", "Enter the start date as a valid day.")
 	}
 	if in.FinishedOn != "" {
 		if !validDay(in.FinishedOn) {
-			return badRequest("Enter the end date as a valid day, or leave it empty if you are still reading.")
+			return badRequest("end_date_invalid", "Enter the end date as a valid day, or leave it empty if you are still reading.")
 		}
 		if in.FinishedOn < in.StartedOn {
-			return badRequest("The end date cannot be before the start date.")
+			return badRequest("end_before_start", "The end date cannot be before the start date.")
 		}
 	}
 	today := time.Now().UTC().AddDate(0, 0, 2).Format("2006-01-02") // small slack for time zones
 	if in.StartedOn > today || (in.FinishedOn != "" && in.FinishedOn > today) {
-		return badRequest("Dates cannot be in the future.")
+		return badRequest("date_in_future", "Dates cannot be in the future.")
 	}
 	return nil
 }

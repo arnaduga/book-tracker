@@ -73,7 +73,7 @@ func (s *Server) requireUser(h userHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		u, err := s.currentUser(r)
 		if err != nil {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthenticated"})
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"code": "unauthenticated", "error": "unauthenticated"})
 			return
 		}
 		h(w, r, u)

@@ -15,6 +15,13 @@ sign in as `alice` (any name works; the user is created on first use). Use sever
 (in different browsers or private windows) to test the multi-user side.
 The dev login is off unless `BT_DEV_LOGIN=1` and must never be enabled in production.
 
+## Languages
+
+The UI is available in French and English. It follows the browser language (`navigator.languages`)
+and falls back to French. Translations live in `web/static/js/i18n.js`; add every key to both
+dictionaries (`make test` checks that they match). The API returns stable error codes
+(`{"code": "isbn_invalid", ...}`) that the front-end translates.
+
 ## Configuration (environment variables)
 
 | Variable | Default | Purpose |

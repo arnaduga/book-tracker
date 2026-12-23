@@ -1,0 +1,201 @@
+// Minimal i18n: French and English only. The language follows the browser; French is the default.
+
+const fr = {
+  'app.name.a': 'Book ', 'app.name.b': 'tracker',
+  'title.suffix': 'Book tracker',
+
+  'nav.main': 'Navigation principale', 'nav.library': 'Bibliothèque', 'nav.myReads': 'Mes lectures',
+  'nav.add': 'Ajouter un livre', 'nav.readers': 'Lecteurs', 'nav.openMenu': 'Ouvrir le menu',
+  'nav.signOut': 'Se déconnecter', 'theme.toLight': 'Passer en thème clair', 'theme.toDark': 'Passer en thème sombre',
+
+  'login.title': 'Connexion',
+  'login.intro': 'Note les livres que tu lis, suis ton rythme et compare-toi aux autres lecteurs.',
+  'login.devUser': 'Utilisateur de développement',
+  'login.devHelp': 'Pour les tests en local. N’importe quel nom fonctionne et crée l’utilisateur.',
+  'login.submit': 'Se connecter', 'login.notConfigured': 'La connexion n’est pas encore configurée.',
+
+  'common.cancel': 'Annuler', 'common.dismiss': 'Fermer', 'common.finished': 'Terminé', 'common.reading': 'En cours',
+  'common.unknownAuthor': 'Auteur inconnu', 'common.dismissToast': 'Fermer la notification',
+
+  'unit.day.one': '{n} jour', 'unit.day.other': '{n} jours', 'unit.pagesPerDay': '{n} pages/jour', 'unit.pages': '{n} pages',
+
+  'reads.title': 'Mes lectures', 'reads.titleOf': 'Lectures de {name}',
+  'reads.finishedTile': 'Terminés', 'reads.readingTile': 'En cours',
+  'reads.sectionReading': 'En cours de lecture', 'reads.sectionFinished': 'Terminés',
+  'reads.emptyTitle': 'Aucun livre enregistré', 'reads.emptyText': 'Ajoute le premier livre que tu as lu ou que tu lis.',
+  'reads.rangeDone': '{from} au {to}', 'reads.startedOn': 'Commencé le {from}',
+  'reads.finishToday': 'Terminer aujourd’hui', 'reads.editDates': 'Modifier les dates', 'reads.delete': 'Supprimer',
+  'reads.markedFinished': 'Lecture marquée comme terminée.',
+
+  'readDialog.addTitle': 'Ajouter cette lecture', 'readDialog.editTitle': 'Modifier les dates',
+  'readDialog.startedOn': 'Commencé le', 'readDialog.finishedOn': 'Terminé le',
+  'readDialog.finishedHelp': 'Laisse vide tant que tu lis encore.',
+  'readDialog.hint': 'Un jour ou deux d’écart n’est pas grave. Tu pourras modifier les dates plus tard.',
+  'readDialog.add': 'Ajouter cette lecture', 'readDialog.save': 'Enregistrer les dates',
+  'readDialog.added': 'Lecture ajoutée.', 'readDialog.updated': 'Dates mises à jour.',
+
+  'delete.title': 'Supprimer cette lecture ?',
+  'delete.body': 'Ta lecture de « {title} » sera supprimée. Le livre reste dans le catalogue.',
+  'delete.confirm': 'Supprimer cette lecture', 'delete.done': 'Lecture supprimée.',
+
+  'readers.title': 'Lecteurs', 'readers.intro': 'Chacun peut voir ce que les autres ont lu.',
+  'readers.reader': 'Lecteur', 'readers.you': '(toi)', 'readers.notFound': 'Ce lecteur n’existe pas.',
+
+  'add.title': 'Ajouter un livre', 'add.search': 'Chercher dans le catalogue',
+  'add.placeholder': 'Titre, auteur, série ou ISBN',
+  'add.noMatch': 'Aucun livre ne correspond à ta recherche', 'add.catalogEmpty': 'Le catalogue est vide',
+  'add.createOnce': 'Crée le livre une fois, et tous les lecteurs pourront le retrouver.',
+  'add.createThis': 'Créer ce livre', 'add.notInCatalog': 'Pas dans le catalogue ?', 'add.createNew': 'Créer un nouveau livre',
+  'add.addRead': 'Ajouter une lecture',
+
+  'book.createTitle': 'Créer un livre', 'book.createEyebrow': 'Tout le monde pourra le retrouver dans le catalogue',
+  'book.editTitle': 'Modifier le livre', 'book.editLink': 'Modifier le livre',
+  'book.title': 'Titre', 'book.subtitle': 'Sous-titre', 'book.authors': 'Auteurs', 'book.authorsHelp': 'Un auteur par ligne.',
+  'book.series': 'Série', 'book.seriesNumber': 'Numéro dans la série', 'book.seriesNumberHelp': 'Laisse vide s’il n’y a pas de série.',
+  'book.isbn': 'ISBN', 'book.isbnHelp': 'ISBN-10 ou ISBN-13. Facultatif pour un livre ancien ou autoédité.',
+  'book.language': 'Langue', 'book.publisher': 'Éditeur', 'book.publishedDate': 'Date de publication',
+  'book.publishedPlaceholder': '2024 ou 2024-05-17', 'book.pages': 'Pages', 'book.description': 'Description',
+  'book.create': 'Créer le livre', 'book.save': 'Enregistrer les modifications',
+  'book.created': 'Livre créé.', 'book.updated': 'Livre mis à jour.',
+  'book.details': 'Détails', 'book.seriesWithNumber': '{series}, n° {n}', 'book.published': 'Publication',
+  'book.pagesWhole': 'Saisis le nombre de pages en nombre entier.',
+  'lang.fr': 'Français', 'lang.en': 'Anglais', 'lang.es': 'Espagnol', 'lang.de': 'Allemand', 'lang.it': 'Italien',
+  'lang.other': 'Autre / inconnue',
+
+  'err.network': 'Le serveur est injoignable. Vérifie ta connexion et réessaie.',
+  'err.generic': 'Une erreur est survenue. Réessaie.',
+  'err.notFound': 'Cette page n’existe pas.', 'err.loadFailed': 'Cette page n’a pas pu se charger',
+  'err.serverDown': 'Le serveur ne répond pas', 'err.startFailed': 'L’application n’a pas pu démarrer.',
+  'err.goHome': 'Aller à mes lectures',
+  'api.invalid_json': 'La requête n’est pas valide.',
+  'api.title_required': 'Le titre est obligatoire.',
+  'api.text_too_long': 'Le titre ou la description est trop long.',
+  'api.isbn_invalid': 'Cet ISBN n’est pas valide. Vérifie les chiffres et réessaie.',
+  'api.published_date_invalid': 'La date de publication doit ressembler à 2024, 2024-05 ou 2024-05-17.',
+  'api.pages_invalid': 'Le nombre de pages doit être compris entre 1 et 20000.',
+  'api.series_number_invalid': 'Le numéro dans la série ne peut pas être négatif.',
+  'api.too_many_authors': 'Il y a trop d’auteurs.',
+  'api.invalid_user': 'Lecteur invalide.',
+  'api.start_date_invalid': 'Saisis la date de début sous la forme d’un jour valide.',
+  'api.end_date_invalid': 'Saisis la date de fin sous la forme d’un jour valide, ou laisse-la vide si tu lis encore.',
+  'api.end_before_start': 'La date de fin ne peut pas précéder la date de début.',
+  'api.date_in_future': 'Les dates ne peuvent pas être dans le futur.',
+  'api.not_found': 'Introuvable.',
+  'api.duplicate_isbn': 'Un livre avec cet ISBN existe déjà dans le catalogue.',
+  'api.internal': 'Une erreur est survenue sur le serveur.',
+  'api.unauthenticated': 'Ta session a expiré. Reconnecte-toi.',
+};
+
+const en = {
+  'app.name.a': 'Book ', 'app.name.b': 'tracker',
+  'title.suffix': 'Book tracker',
+
+  'nav.main': 'Main navigation', 'nav.library': 'Library', 'nav.myReads': 'My reads',
+  'nav.add': 'Add a book', 'nav.readers': 'Readers', 'nav.openMenu': 'Open the menu',
+  'nav.signOut': 'Sign out', 'theme.toLight': 'Switch to light theme', 'theme.toDark': 'Switch to dark theme',
+
+  'login.title': 'Sign in',
+  'login.intro': 'Log the books you read, track your pace and compare with other readers.',
+  'login.devUser': 'Development user',
+  'login.devHelp': 'Local testing only. Any name works and creates the user.',
+  'login.submit': 'Sign in', 'login.notConfigured': 'Sign-in is not configured yet.',
+
+  'common.cancel': 'Cancel', 'common.dismiss': 'Dismiss', 'common.finished': 'Finished', 'common.reading': 'Reading',
+  'common.unknownAuthor': 'Unknown author', 'common.dismissToast': 'Dismiss',
+
+  'unit.day.one': '{n} day', 'unit.day.other': '{n} days', 'unit.pagesPerDay': '{n} pages/day', 'unit.pages': '{n} pages',
+
+  'reads.title': 'My reads', 'reads.titleOf': '{name}’s reads',
+  'reads.finishedTile': 'Finished', 'reads.readingTile': 'Reading now',
+  'reads.sectionReading': 'Reading now', 'reads.sectionFinished': 'Finished',
+  'reads.emptyTitle': 'No books logged yet', 'reads.emptyText': 'Add the first book you have read or are reading.',
+  'reads.rangeDone': '{from} to {to}', 'reads.startedOn': 'Started {from}',
+  'reads.finishToday': 'Finish today', 'reads.editDates': 'Edit dates', 'reads.delete': 'Delete',
+  'reads.markedFinished': 'Marked as finished.',
+
+  'readDialog.addTitle': 'Add this read', 'readDialog.editTitle': 'Edit the dates',
+  'readDialog.startedOn': 'Started on', 'readDialog.finishedOn': 'Finished on',
+  'readDialog.finishedHelp': 'Leave empty while you are still reading.',
+  'readDialog.hint': 'A day or two off is fine. You can change the dates later.',
+  'readDialog.add': 'Add this read', 'readDialog.save': 'Save dates',
+  'readDialog.added': 'Read added.', 'readDialog.updated': 'Dates updated.',
+
+  'delete.title': 'Delete this read?',
+  'delete.body': 'Your reading of "{title}" will be removed. The book stays in the catalog.',
+  'delete.confirm': 'Delete this read', 'delete.done': 'Read deleted.',
+
+  'readers.title': 'Readers', 'readers.intro': 'Everyone can see what the others have read.',
+  'readers.reader': 'Reader', 'readers.you': '(you)', 'readers.notFound': 'This reader does not exist.',
+
+  'add.title': 'Add a book', 'add.search': 'Search the catalog',
+  'add.placeholder': 'Title, author, series or ISBN',
+  'add.noMatch': 'No book matches your search', 'add.catalogEmpty': 'The catalog is empty',
+  'add.createOnce': 'Create the book once, and every reader can then find it.',
+  'add.createThis': 'Create this book', 'add.notInCatalog': 'Not in the catalog?', 'add.createNew': 'Create a new book',
+  'add.addRead': 'Add a read',
+
+  'book.createTitle': 'Create a book', 'book.createEyebrow': 'Everyone will be able to find it in the catalog',
+  'book.editTitle': 'Edit the book', 'book.editLink': 'Edit the book',
+  'book.title': 'Title', 'book.subtitle': 'Subtitle', 'book.authors': 'Authors', 'book.authorsHelp': 'One author per line.',
+  'book.series': 'Series', 'book.seriesNumber': 'Number in the series', 'book.seriesNumberHelp': 'Leave empty if there is no series.',
+  'book.isbn': 'ISBN', 'book.isbnHelp': 'ISBN-10 or ISBN-13. Optional for old or self-published books.',
+  'book.language': 'Language', 'book.publisher': 'Publisher', 'book.publishedDate': 'Publication date',
+  'book.publishedPlaceholder': '2024 or 2024-05-17', 'book.pages': 'Pages', 'book.description': 'Description',
+  'book.create': 'Create the book', 'book.save': 'Save changes',
+  'book.created': 'Book created.', 'book.updated': 'Book updated.',
+  'book.details': 'Details', 'book.seriesWithNumber': '{series}, number {n}', 'book.published': 'Published',
+  'book.pagesWhole': 'Enter the number of pages as a whole number.',
+  'lang.fr': 'French', 'lang.en': 'English', 'lang.es': 'Spanish', 'lang.de': 'German', 'lang.it': 'Italian',
+  'lang.other': 'Other / unknown',
+
+  'err.network': 'Cannot reach the server. Check your connection and try again.',
+  'err.generic': 'Something went wrong. Try again.',
+  'err.notFound': 'This page does not exist.', 'err.loadFailed': 'This page could not load',
+  'err.serverDown': 'The server is not responding', 'err.startFailed': 'The app failed to start.',
+  'err.goHome': 'Go to my reads',
+  'api.invalid_json': 'The request is not valid.',
+  'api.title_required': 'The title is required.',
+  'api.text_too_long': 'The title or description is too long.',
+  'api.isbn_invalid': 'This ISBN is not valid. Check the digits and try again.',
+  'api.published_date_invalid': 'The publication date must look like 2024, 2024-05 or 2024-05-17.',
+  'api.pages_invalid': 'The number of pages must be between 1 and 20000.',
+  'api.series_number_invalid': 'The number in the series cannot be negative.',
+  'api.too_many_authors': 'Too many authors.',
+  'api.invalid_user': 'Invalid reader.',
+  'api.start_date_invalid': 'Enter the start date as a valid day.',
+  'api.end_date_invalid': 'Enter the end date as a valid day, or leave it empty if you are still reading.',
+  'api.end_before_start': 'The end date cannot be before the start date.',
+  'api.date_in_future': 'Dates cannot be in the future.',
+  'api.not_found': 'Not found.',
+  'api.duplicate_isbn': 'A book with this ISBN already exists in the catalog.',
+  'api.internal': 'Something went wrong on the server.',
+  'api.unauthenticated': 'Your session has expired. Sign in again.',
+};
+
+export const DICTS = { fr, en };
+
+// English only if the browser's first supported language is English; otherwise French.
+export function detectLang(languages = navigator.languages || [navigator.language]) {
+  for (const l of languages) {
+    const base = String(l || '').toLowerCase().split('-')[0];
+    if (base === 'fr' || base === 'en') return base;
+  }
+  return 'fr';
+}
+
+export const lang = detectLang(typeof navigator === 'undefined' ? [] : undefined);
+if (typeof document !== 'undefined') document.documentElement.setAttribute('lang', lang);
+const plural = new Intl.PluralRules(lang);
+
+// t('key') or t('key', { n: 3 }). With `n`, picks key.one / key.other when they exist.
+export function t(key, params = {}) {
+  const dict = DICTS[lang];
+  let text;
+  if (params.n !== undefined && dict[`${key}.${plural.select(params.n)}`]) text = dict[`${key}.${plural.select(params.n)}`];
+  else text = dict[key] ?? fr[key] ?? key;
+  return text.replace(/\{(\w+)\}/g, (_, k) => (params[k] !== undefined ? params[k] : `{${k}}`));
+}
+
+export function hasKey(key) { return key in DICTS[lang]; }
+
+export const locale = lang === 'fr' ? 'fr-FR' : 'en-GB';

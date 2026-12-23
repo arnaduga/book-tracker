@@ -1,3 +1,5 @@
+import { t, locale } from './i18n.js';
+
 // Tiny DOM helpers. Text is always inserted as text nodes, never as HTML.
 
 export function h(tag, props, ...kids) {
@@ -57,7 +59,7 @@ export function toast(message, kind = 'ok') {
     h('span', { class: 'cb-toast__icon' }, icon(kind === 'error' ? 'x' : 'check', 14)),
     h('span', {}, message));
   if (kind === 'error') {
-    el.append(h('button', { class: 'cb-btn cb-btn--icon', 'aria-label': 'Dismiss', onclick: () => el.remove() }, icon('x')));
+    el.append(h('button', { class: 'cb-btn cb-btn--icon', 'aria-label': t('common.dismissToast'), onclick: () => el.remove() }, icon('x')));
   } else {
     setTimeout(() => el.remove(), 4000);
   }
@@ -84,7 +86,7 @@ export function today() {
 export function fmtDay(iso) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return iso || '';
   const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 // Inclusive number of days between two ISO days (same day = 1).
