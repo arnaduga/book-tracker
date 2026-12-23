@@ -99,3 +99,19 @@ func TestLanguageSetting(t *testing.T) {
 		t.Fatalf("language not reset: %s", rec.Body.String())
 	}
 }
+
+func TestThemeSettingIsPartial(t *testing.T) {
+	h := newTestServer(t, true)
+	c := login(t, h, "alice")
+	call(h, c, "PUT", "/api/me", `{"language":"en"}`)
+	if rec := call(h, c, "PUT", "/api/me", `{"theme":"dark"}`); rec.Code != http.StatusOK {
+		t.Fatalf("set theme: %d %s", rec.Code, rec.Body.String())
+	}
+	body := call(h, c, "GET", "/api/me", "").Body.String()
+	if !strings.Contains(body, `"theme":"dark"`) || !strings.Contains(body, `"language":"en"`) {
+		t.Fatalf("theme update must keep the language: %s", body)
+	}
+	if rec := call(h, c, "PUT", "/api/me", `{"theme":"purple"}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid theme: got %d", rec.Code)
+	}
+}

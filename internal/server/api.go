@@ -286,25 +286,40 @@ func (s *Server) handleDeleteRead(w http.ResponseWriter, r *http.Request, u stor
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// settingsInput is a partial update: only the fields present in the JSON body are changed.
 type settingsInput struct {
-	Language string `json:"language"`
+	Language *string `json:"language"`
+	Theme    *string `json:"theme"`
 }
 
-// handleUpdateMe saves the caller's settings (currently the UI language override).
+// handleUpdateMe saves the caller's settings (UI language and theme overrides).
 func (s *Server) handleUpdateMe(w http.ResponseWriter, r *http.Request, u store.User) {
 	var in settingsInput
 	if err := decode(w, r, &in); err != nil {
 		fail(w, err)
 		return
 	}
-	if in.Language != "" && in.Language != "fr" && in.Language != "en" {
+	if in.Language != nil && *in.Language != "" && *in.Language != "fr" && *in.Language != "en" {
 		fail(w, badRequest("language_invalid", "The language must be fr, en or empty."))
 		return
 	}
-	if err := s.store.SetLanguage(u.ID, in.Language); err != nil {
-		fail(w, err)
+	if in.Theme != nil && *in.Theme != "" && *in.Theme != "light" && *in.Theme != "dark" {
+		fail(w, badRequest("theme_invalid", "The theme must be light, dark or empty."))
 		return
 	}
-	u.Language = in.Language
+	if in.Language != nil {
+		if err := s.store.SetLanguage(u.ID, *in.Language); err != nil {
+			fail(w, err)
+			return
+		}
+		u.Language = *in.Language
+	}
+	if in.Theme != nil {
+		if err := s.store.SetTheme(u.ID, *in.Theme); err != nil {
+			fail(w, err)
+			return
+		}
+		u.Theme = *in.Theme
+	}
 	writeJSON(w, http.StatusOK, u)
 }

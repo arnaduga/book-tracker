@@ -22,6 +22,11 @@ and falls back to French. Each user can override it in Settings (stored on their
 dictionaries (`make test` checks that they match). The API returns stable error codes
 (`{"code": "isbn_invalid", ...}`) that the front-end translates.
 
+## Theme
+
+Light, dark or system. The choice is stored on the user's account (Settings page, or the toggle in the
+header) and mirrored in `localStorage` so the right theme is applied before the first paint.
+
 ## Configuration (environment variables)
 
 | Variable | Default | Purpose |

@@ -1,7 +1,8 @@
 import { h, icon, toast } from './dom.js';
 import { t, setLanguage } from './i18n.js';
 import { settingsView } from './views/settings.js';
-import { get, post, ApiError } from './api.js';
+import { applyTheme, isDark, onThemeChange } from './theme.js';
+import { get, post, put, ApiError } from './api.js';
 import { myReadsView, readersView, readerView } from './views/reads.js';
 import { addBookView, bookFormView, bookSheetView } from './views/books.js';
 
@@ -30,7 +31,7 @@ let main;
 let navs = [];
 
 function ctx() {
-  return { me: state.me, main, setTitle, setMe };
+  return { me: state.me, main, setTitle, setMe, saveSettings };
 }
 
 // Remember the language so the sign-in screen (before we know the user) can use it too.
@@ -54,7 +55,14 @@ function setTitle(title) {
   document.title = title ? `${title} · ${t('title.suffix')}` : t('title.suffix');
 }
 
-function isDark() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
+// Saves a partial settings change ({ language } and/or { theme }) and applies it.
+async function saveSettings(patch) {
+  const me = await put('/api/me', patch);
+  state.me = me;
+  if ('theme' in patch) applyTheme(me.theme);
+  if ('language' in patch) setMe(me); // redraws everything in the new language
+  return me;
+}
 
 function themeButton() {
   const btn = h('button', { class: 'cb-btn cb-btn--icon', type: 'button' });
@@ -62,13 +70,13 @@ function themeButton() {
     btn.replaceChildren(icon(isDark() ? 'sun' : 'moon'));
     btn.setAttribute('aria-label', isDark() ? t('theme.toLight') : t('theme.toDark'));
   };
-  btn.addEventListener('click', () => {
+  btn.addEventListener('click', async () => {
     const next = isDark() ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', next);
-    try { localStorage.setItem('theme', next); } catch { /* private mode */ }
-    paint();
+    applyTheme(next); // instant
+    try { await saveSettings({ theme: next }); } catch (err) { toast(err.message, 'error'); }
   });
   paint();
+  const stop = onThemeChange(() => { if (btn.isConnected) paint(); else stop(); });
   return btn;
 }
 
@@ -189,6 +197,7 @@ async function boot() {
     return;
   }
   applyLanguage(state.me.language);
+  applyTheme(state.me.theme);
   renderShell();
   addEventListener('hashchange', route);
   route();
