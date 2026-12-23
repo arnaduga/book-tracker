@@ -1,0 +1,87 @@
+:root, [data-theme="light"] {
+  --bg: #f4ebe0;
+  --surface: #faf6f0;
+  --surface-sunk: #efe5d8;
+  --ink: #1f1b16;
+  --ink-muted: #6b6258;
+  --line: #2a251f;
+  --hairline: #ddd1c1;
+  --shadow-ink: #1f1b16;
+  --overlay: rgba(31, 27, 22, 0.45);
+  --danger: #b3261e;
+  --mint: #cfe8bd;
+  --peach: #fde0c2;
+  --lavender: #e3dbf7;
+  --sky: #d8e6f7;
+  --rose: #f7d1cc;
+  --butter: #f8e6a8;
+  --highlight: #c9e6ad;
+  --ok: #4f9a3c;
+  --focus: #2f6fd6;
+  --shadow-hard: 3px 3px 0 #1f1b16;
+  --shadow-hard-sm: 2px 2px 0 #1f1b16;
+  --shadow-hard-lg: 6px 6px 0 #1f1b16;
+  --shadow-card: 0 2px 0 #ddd1c1;
+}
+[data-theme="dark"] {
+  --bg: #1c1915;
+  --surface: #26221d;
+  --surface-sunk: #171411;
+  --ink: #f1e9de;
+  --ink-muted: #a99f92;
+  --line: #d9cfc2;
+  --hairline: #3a342d;
+  --shadow-ink: #5e554a;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --danger: #ff9b8f;
+  --mint: #2f4227;
+  --peach: #4a3522;
+  --lavender: #3a3252;
+  --sky: #243749;
+  --rose: #4d2a27;
+  --butter: #4a4020;
+  --highlight: #3d5a2b;
+  --ok: #7cc466;
+  --focus: #8db8ff;
+  --shadow-hard: 3px 3px 0 #5e554a;
+  --shadow-hard-sm: 2px 2px 0 #5e554a;
+  --shadow-hard-lg: 6px 6px 0 #5e554a;
+  --shadow-card: 0 2px 0 #0f0d0b;
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+  --border-strong: 2px;
+  --border-thin: 1px;
+  --control-sm: 32px;
+  --control-md: 40px;
+  --control-lg: 48px;
+  --header-height: 56px;
+  --sidebar-width: 264px;
+  --aside-width: 380px;
+  --content-max: 1280px;
+  --prose-max: 68ch;
+  --bp-sm: 640px;
+  --bp-md: 900px;
+  --bp-lg: 1200px;
+  --z-header: 20;
+  --z-dropdown: 30;
+  --z-overlay: 40;
+  --z-toast: 50;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.display { font-family: var(--font-mono); font-size: 40px; line-height: 44px; font-weight: 800; letter-spacing: -0.02em; }
+.h1 { font-family: var(--font-mono); font-size: 28px; line-height: 34px; font-weight: 800; letter-spacing: -0.01em; }
+.h2 { font-family: var(--font-mono); font-size: 20px; line-height: 28px; font-weight: 700; }
+.body { font-family: var(--font-mono); font-size: 15px; line-height: 24px; font-weight: 400; }
+.small { font-family: var(--font-mono); font-size: 13px; line-height: 20px; font-weight: 400; }
+.label { font-family: var(--font-mono); font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.08em; }
+.metric { font-family: var(--font-mono); font-size: 18px; line-height: 24px; font-weight: 700; }

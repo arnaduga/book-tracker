@@ -41,6 +41,15 @@ func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
 
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("GET /api/me", s.requireUser(s.handleMe))
+	mux.HandleFunc("GET /api/users", s.requireUser(s.handleListUsers))
+	mux.HandleFunc("GET /api/books", s.requireUser(s.handleSearchBooks))
+	mux.HandleFunc("POST /api/books", s.requireUser(s.handleCreateBook))
+	mux.HandleFunc("GET /api/books/{id}", s.requireUser(s.handleGetBook))
+	mux.HandleFunc("PUT /api/books/{id}", s.requireUser(s.handleUpdateBook))
+	mux.HandleFunc("GET /api/reads", s.requireUser(s.handleListReads))
+	mux.HandleFunc("POST /api/reads", s.requireUser(s.handleCreateRead))
+	mux.HandleFunc("PUT /api/reads/{id}", s.requireUser(s.handleUpdateRead))
+	mux.HandleFunc("DELETE /api/reads/{id}", s.requireUser(s.handleDeleteRead))
 	mux.HandleFunc("POST /auth/logout", s.handleLogout)
 	if cfg.DevLogin {
 		log.Println("WARNING: dev login enabled (/auth/dev)")

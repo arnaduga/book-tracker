@@ -1,0 +1,284 @@
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"log"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/arnaud/book-tracker/internal/store"
+)
+
+const maxBody = 64 << 10
+
+var (
+	dayRe  = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+	partRe = regexp.MustCompile(`^\d{4}(-\d{2}(-\d{2})?)?$`)
+)
+
+type apiError struct {
+	Status int
+	Msg    string
+}
+
+func (e apiError) Error() string { return e.Msg }
+
+func badRequest(msg string) error { return apiError{http.StatusBadRequest, msg} }
+
+func fail(w http.ResponseWriter, err error) {
+	var ae apiError
+	switch {
+	case errors.As(err, &ae):
+		writeJSON(w, ae.Status, map[string]string{"error": ae.Msg})
+	case errors.Is(err, store.ErrNotFound):
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Not found."})
+	case errors.Is(err, store.ErrDuplicateISBN):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "A book with this ISBN already exists in the catalog."})
+	default:
+		log.Printf("internal error: %v", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Something went wrong on the server."})
+	}
+}
+
+func decode(w http.ResponseWriter, r *http.Request, v any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return badRequest("The request body is not valid JSON.")
+	}
+	return nil
+}
+
+func pathID(r *http.Request) (int64, error) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		return 0, store.ErrNotFound
+	}
+	return id, nil
+}
+
+func validDay(s string) bool {
+	if !dayRe.MatchString(s) {
+		return false
+	}
+	_, err := time.Parse("2006-01-02", s)
+	return err == nil
+}
+
+// validateBook normalises and checks a book payload.
+func validateBook(b *store.Book) error {
+	b.Title = strings.TrimSpace(b.Title)
+	if b.Title == "" {
+		return badRequest("The title is required.")
+	}
+	if len(b.Title) > 300 || len(b.Description) > 10000 {
+		return badRequest("The title or description is too long.")
+	}
+	if strings.TrimSpace(b.ISBN13) != "" {
+		isbn := normalizeISBN(b.ISBN13)
+		if isbn == "" {
+			return badRequest("This ISBN is not valid. Check the digits and try again.")
+		}
+		b.ISBN13 = isbn
+	} else {
+		b.ISBN13 = ""
+	}
+	if b.PublishedDate = strings.TrimSpace(b.PublishedDate); b.PublishedDate != "" && !partRe.MatchString(b.PublishedDate) {
+		return badRequest("The publication date must look like 2024, 2024-05 or 2024-05-17.")
+	}
+	if b.Pages != nil && (*b.Pages <= 0 || *b.Pages > 20000) {
+		return badRequest("The number of pages must be between 1 and 20000.")
+	}
+	if b.SeriesNumber != nil && *b.SeriesNumber < 0 {
+		return badRequest("The number in the series cannot be negative.")
+	}
+	if b.Series == "" {
+		b.SeriesNumber = nil
+	}
+	b.Language = cleanLang(b.Language)
+	if len(b.Authors) > 20 {
+		return badRequest("Too many authors.")
+	}
+	return nil
+}
+
+func (s *Server) handleSearchBooks(w http.ResponseWriter, r *http.Request, _ store.User) {
+	books, err := s.store.SearchBooks(r.URL.Query().Get("q"), 30)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, books)
+}
+
+func (s *Server) handleGetBook(w http.ResponseWriter, r *http.Request, _ store.User) {
+	id, err := pathID(r)
+	if err == nil {
+		var b store.Book
+		if b, err = s.store.GetBook(id); err == nil {
+			writeJSON(w, http.StatusOK, b)
+			return
+		}
+	}
+	fail(w, err)
+}
+
+func (s *Server) handleCreateBook(w http.ResponseWriter, r *http.Request, u store.User) {
+	var b store.Book
+	if err := decode(w, r, &b); err != nil {
+		fail(w, err)
+		return
+	}
+	if err := validateBook(&b); err != nil {
+		fail(w, err)
+		return
+	}
+	if b.Source == "" {
+		b.Source = "manual"
+	}
+	b.CoverFile = "" // covers are handled separately
+	created, err := s.store.CreateBook(b, u.ID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, created)
+}
+
+func (s *Server) handleUpdateBook(w http.ResponseWriter, r *http.Request, _ store.User) {
+	id, err := pathID(r)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	var b store.Book
+	if err := decode(w, r, &b); err != nil {
+		fail(w, err)
+		return
+	}
+	if err := validateBook(&b); err != nil {
+		fail(w, err)
+		return
+	}
+	b.CoverFile = ""
+	updated, err := s.store.UpdateBook(id, b)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, updated)
+}
+
+func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request, _ store.User) {
+	users, err := s.store.ListUsers()
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, users)
+}
+
+// handleListReads returns the reads of ?user=ID (default: the caller). Everyone's reads are public.
+func (s *Server) handleListReads(w http.ResponseWriter, r *http.Request, u store.User) {
+	target := u.ID
+	if q := r.URL.Query().Get("user"); q != "" {
+		id, err := strconv.ParseInt(q, 10, 64)
+		if err != nil {
+			fail(w, badRequest("Invalid user."))
+			return
+		}
+		if _, err := s.store.GetUser(id); err != nil {
+			fail(w, err)
+			return
+		}
+		target = id
+	}
+	reads, err := s.store.ListReads(target)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, reads)
+}
+
+type readInput struct {
+	BookID     int64  `json:"book_id"`
+	StartedOn  string `json:"started_on"`
+	FinishedOn string `json:"finished_on"`
+}
+
+func (in *readInput) validate() error {
+	if !validDay(in.StartedOn) {
+		return badRequest("Enter the start date as a valid day.")
+	}
+	if in.FinishedOn != "" {
+		if !validDay(in.FinishedOn) {
+			return badRequest("Enter the end date as a valid day, or leave it empty if you are still reading.")
+		}
+		if in.FinishedOn < in.StartedOn {
+			return badRequest("The end date cannot be before the start date.")
+		}
+	}
+	today := time.Now().UTC().AddDate(0, 0, 2).Format("2006-01-02") // small slack for time zones
+	if in.StartedOn > today || (in.FinishedOn != "" && in.FinishedOn > today) {
+		return badRequest("Dates cannot be in the future.")
+	}
+	return nil
+}
+
+func (s *Server) handleCreateRead(w http.ResponseWriter, r *http.Request, u store.User) {
+	var in readInput
+	if err := decode(w, r, &in); err != nil {
+		fail(w, err)
+		return
+	}
+	if err := in.validate(); err != nil {
+		fail(w, err)
+		return
+	}
+	id, err := s.store.CreateRead(u.ID, in.BookID, in.StartedOn, in.FinishedOn)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]int64{"id": id})
+}
+
+func (s *Server) handleUpdateRead(w http.ResponseWriter, r *http.Request, u store.User) {
+	id, err := pathID(r)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	var in readInput
+	if err := decode(w, r, &in); err != nil {
+		fail(w, err)
+		return
+	}
+	if err := in.validate(); err != nil {
+		fail(w, err)
+		return
+	}
+	if err := s.store.UpdateRead(id, u.ID, in.StartedOn, in.FinishedOn); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) handleDeleteRead(w http.ResponseWriter, r *http.Request, u store.User) {
+	id, err := pathID(r)
+	if err == nil {
+		err = s.store.DeleteRead(id, u.ID)
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
