@@ -67,7 +67,7 @@ func (c *oidcClient) get(ctx context.Context) (*oauth2.Config, *oidc.IDTokenVeri
 		RedirectURL:  strings.TrimRight(c.cfg.PublicURL, "/") + "/auth/callback",
 		Scopes:       []string{oidc.ScopeOpenID, "profile", "email"},
 	}
-	c.verifier = provider.Verifier(&oidc.Config{ClientID: c.cfg.ClientID})
+	c.verifier = provider.Verifier(&oidc.Config{ClientID: c.cfg.ClientID, SupportedSigningAlgs: []string{"RS256", "PS256", "ES256", "ES384"}})
 	return c.oauth, c.verifier, nil
 }
 
