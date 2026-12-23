@@ -223,13 +223,14 @@ func TestOIDCUnreachableProviderRedirectsWithError(t *testing.T) {
 }
 
 func TestDisplayName(t *testing.T) {
-	for _, c := range []struct{ name, user, given, email, want string }{
-		{"Alice Martin", "alice", "", "a@x.org", "Alice Martin"},
-		{"", "alice", "", "a@x.org", "alice"},
-		{"", "", "", "bob@x.org", "bob"},
-		{"", "", "", "", "reader"},
+	for _, c := range []struct{ display, name, user, given, email, want string }{
+		{"Ally", "Alice Martin", "alice", "", "a@x.org", "Ally"},
+		{"", "Alice Martin", "alice", "", "a@x.org", "Alice Martin"},
+		{"", "", "alice", "", "a@x.org", "alice"},
+		{"", "", "", "", "bob@x.org", "bob"},
+		{"", "", "", "", "", "reader"},
 	} {
-		if got := displayName(c.name, c.user, c.given, c.email); got != c.want {
+		if got := displayName(c.display, c.name, c.user, c.given, c.email); got != c.want {
 			t.Errorf("displayName%+v = %q, want %q", c, got, c.want)
 		}
 	}

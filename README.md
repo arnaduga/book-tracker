@@ -91,7 +91,7 @@ OIDC client with the callback URL `https://<your-app-url>/auth/callback`, then s
 | `BT_OIDC_CLIENT_SECRET` | client secret (omit for a public client) |
 | `BT_PUBLIC_URL` | public URL of this app; if `https://`, cookies are `Secure` |
 
-Users are matched on the OIDC `sub` claim; the display name comes from `name`, `preferred_username` or the email.
+Users are matched on the OIDC `sub` claim; the display name comes from `display_name` (pocket-id "Display name"), `name`, `preferred_username` or the email.
 `BT_DEV_LOGIN=1` can stay on locally next to OIDC; never set it in production.
 
 ## Deploy

@@ -160,6 +160,7 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var claims struct {
+		DisplayName       string `json:"display_name"`
 		Name              string `json:"name"`
 		PreferredUsername string `json:"preferred_username"`
 		GivenName         string `json:"given_name"`
@@ -170,7 +171,7 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 		s.loginRedirect(w, r, "failed")
 		return
 	}
-	user, err := s.store.UpsertUser(idToken.Subject, displayName(claims.Name, claims.PreferredUsername, claims.GivenName, claims.Email), claims.Email)
+	user, err := s.store.UpsertUser(idToken.Subject, displayName(claims.DisplayName, claims.Name, claims.PreferredUsername, claims.GivenName, claims.Email), claims.Email)
 	if err == nil {
 		err = s.startSession(w, user)
 	}
@@ -182,9 +183,9 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
-// displayName picks the best human name among the identity claims.
-func displayName(name, username, given, email string) string {
-	for _, c := range []string{name, username, given} {
+// displayName picks the best human name among the identity claims (pocket-id's "Display name" first).
+func displayName(display, name, username, given, email string) string {
+	for _, c := range []string{display, name, username, given} {
 		if c = strings.TrimSpace(c); c != "" {
 			return c
 		}
