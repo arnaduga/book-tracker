@@ -1,6 +1,9 @@
 package store
 
-import "database/sql"
+import (
+	"database/sql"
+	"errors"
+)
 
 // Read is one reading of a book by a user. FinishedOn is empty while in progress.
 type Read struct {
@@ -20,13 +23,15 @@ type PublicUser struct {
 	Reading  int    `json:"reading"`
 }
 
-// ListUsers returns every user with their number of finished and in-progress reads.
-func (s *Store) ListUsers() ([]PublicUser, error) {
+// ListUsers returns the readers who share their reads, plus the viewer, with their number of finished and
+// in-progress reads. Users who keep their reads private are not listed at all.
+func (s *Store) ListUsers(viewerID int64) ([]PublicUser, error) {
 	rows, err := s.DB.Query(`
 		SELECT u.id, u.name,
 		       COALESCE(SUM(r.finished_on IS NOT NULL), 0), COALESCE(SUM(r.id IS NOT NULL AND r.finished_on IS NULL), 0)
 		FROM users u LEFT JOIN reads r ON r.user_id = u.id
-		GROUP BY u.id ORDER BY u.name COLLATE NOCASE`)
+		WHERE u.share_reads = 1 OR u.id = ?
+		GROUP BY u.id ORDER BY u.name COLLATE NOCASE`, viewerID)
 	if err != nil {
 		return nil, err
 	}
@@ -42,18 +47,14 @@ func (s *Store) ListUsers() ([]PublicUser, error) {
 	return out, rows.Err()
 }
 
-// GetUser returns the public view of one user.
-func (s *Store) GetUser(id int64) (PublicUser, error) {
-	users, err := s.ListUsers()
-	if err != nil {
-		return PublicUser{}, err
+// ReadsShared reports whether a user shares their reads. ErrNotFound if the user does not exist.
+func (s *Store) ReadsShared(id int64) (bool, error) {
+	var share bool
+	err := s.DB.QueryRow(`SELECT share_reads FROM users WHERE id = ?`, id).Scan(&share)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, ErrNotFound
 	}
-	for _, u := range users {
-		if u.ID == id {
-			return u, nil
-		}
-	}
-	return PublicUser{}, ErrNotFound
+	return share, err
 }
 
 // ListReads returns a user's reads with their book, in progress first then most recently finished first.

@@ -98,6 +98,9 @@ administrator and gets an *Administration* page (users and their reads, catalog:
 sign-in, so removing someone from the group takes effect at their next login. The check is also made on the server for
 every `/api/admin/*` call. With the dev login, the user named `admin` is an administrator.
 
+Each reader can switch off "Share my reads" in Settings: they then disappear from the readers list and their reads/statistics
+return 403 `reads_private` to other readers. Administrators can still reach them (they manage reads).
+
 Users are matched on the OIDC `sub` claim; the display name comes from `display_name` (pocket-id "Display name"), `name`, `preferred_username` or the email.
 `BT_DEV_LOGIN=1` can stay on locally next to OIDC (the page then offers both); never set it in production.
 

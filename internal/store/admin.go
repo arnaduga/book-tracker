@@ -47,6 +47,7 @@ type AdminUser struct {
 	Name      string `json:"name"`
 	Email     string `json:"email,omitempty"`
 	IsAdmin   bool   `json:"is_admin"`
+	Private   bool   `json:"private"`
 	Reads     int    `json:"reads"`
 	CreatedAt string `json:"created_at"`
 }
@@ -54,7 +55,7 @@ type AdminUser struct {
 // AdminUsers lists all users with their number of reads.
 func (s *Store) AdminUsers() ([]AdminUser, error) {
 	rows, err := s.DB.Query(`
-		SELECT u.id, u.name, COALESCE(u.email,''), u.is_admin, COUNT(r.id), u.created_at
+		SELECT u.id, u.name, COALESCE(u.email,''), u.is_admin, NOT u.share_reads, COUNT(r.id), u.created_at
 		FROM users u LEFT JOIN reads r ON r.user_id = u.id
 		GROUP BY u.id ORDER BY u.name COLLATE NOCASE`)
 	if err != nil {
@@ -64,7 +65,7 @@ func (s *Store) AdminUsers() ([]AdminUser, error) {
 	out := []AdminUser{}
 	for rows.Next() {
 		var u AdminUser
-		if err := rows.Scan(&u.ID, &u.Name, &u.Email, &u.IsAdmin, &u.Reads, &u.CreatedAt); err != nil {
+		if err := rows.Scan(&u.ID, &u.Name, &u.Email, &u.IsAdmin, &u.Private, &u.Reads, &u.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, u)

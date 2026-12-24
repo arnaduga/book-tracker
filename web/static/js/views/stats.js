@@ -2,6 +2,7 @@ import { h, icon } from '../dom.js';
 import { get } from '../api.js';
 import { t, locale } from '../i18n.js';
 import { barChart, dotChart, hBarChart, tableView, fmtNumber } from '../charts.js';
+import { findReader } from './reads.js';
 import { yearsWithReads, inYear, summarize, perMonth, perYear, paces, countBy } from '../stats.js';
 
 const LANG_KEYS = ['fr', 'en', 'es', 'de', 'it'];
@@ -140,8 +141,6 @@ export async function statsView(ctx, userId, name) {
 
 export async function readerStatsView(ctx, id) {
   if (id === ctx.me.id) return statsView(ctx, id, ctx.me.name);
-  const users = await get('/api/users');
-  const u = users.find((x) => x.id === id);
-  if (!u) throw Object.assign(new Error(t('readers.notFound')), { status: 404 });
+  const u = await findReader(ctx, id);
   return statsView(ctx, id, u.name);
 }

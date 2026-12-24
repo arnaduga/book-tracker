@@ -140,3 +140,61 @@ func TestAdminManagesOtherUsersReads(t *testing.T) {
 		t.Fatalf("read should be gone: %s", rec.Body.String())
 	}
 }
+
+func TestPrivateReads(t *testing.T) {
+	h := newTestServer(t, true)
+	admin, alice, bob := login(t, h, "admin"), login(t, h, "alice"), login(t, h, "bob")
+	var book struct{ ID int }
+	json.Unmarshal(call(h, alice, "POST", "/api/books", `{"title":"Dune","authors":["Frank Herbert"]}`).Body.Bytes(), &book)
+	call(h, alice, "POST", "/api/reads", `{"book_id":`+itoa(book.ID)+`,"started_on":"2026-01-01"}`)
+	var users []struct {
+		ID   int
+		Name string
+	}
+	json.Unmarshal(call(h, bob, "GET", "/api/users", "").Body.Bytes(), &users)
+	aliceID := 0
+	for _, u := range users {
+		if u.Name == "alice" {
+			aliceID = u.ID
+		}
+	}
+	readsOf := "/api/reads?user=" + itoa(aliceID)
+
+	// Shared by default: visible in the readers list and on her reads page.
+	if aliceID == 0 || call(h, bob, "GET", readsOf, "").Code != http.StatusOK {
+		t.Fatalf("alice's reads should be shared by default (id %d)", aliceID)
+	}
+	if rec := call(h, alice, "GET", "/api/me", ""); !strings.Contains(rec.Body.String(), `"share_reads":true`) {
+		t.Fatalf("me: %s", rec.Body.String())
+	}
+
+	// She turns sharing off.
+	if rec := call(h, alice, "PUT", "/api/me", `{"share_reads":false}`); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"share_reads":false`) {
+		t.Fatalf("update: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := call(h, bob, "GET", readsOf, ""); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "reads_private") {
+		t.Fatalf("other reader: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := call(h, bob, "GET", "/api/users", ""); strings.Contains(rec.Body.String(), "alice") {
+		t.Fatalf("private user must not be listed: %s", rec.Body.String())
+	}
+	// She still sees herself, an administrator can still manage her reads, and the flag is shown to the admin.
+	if rec := call(h, alice, "GET", "/api/users", ""); !strings.Contains(rec.Body.String(), "alice") {
+		t.Fatalf("alice should see herself in the list: %s", rec.Body.String())
+	}
+	if call(h, alice, "GET", "/api/reads", "").Code != http.StatusOK || call(h, admin, "GET", readsOf, "").Code != http.StatusOK {
+		t.Fatal("owner and administrator must still reach the reads")
+	}
+	if rec := call(h, admin, "GET", "/api/admin/users", ""); !strings.Contains(rec.Body.String(), `"private":true`) {
+		t.Fatalf("admin list: %s", rec.Body.String())
+	}
+	if rec := call(h, bob, "GET", "/api/reads?user=99999", ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown user: %d", rec.Code)
+	}
+
+	// And back on.
+	call(h, alice, "PUT", "/api/me", `{"share_reads":true}`)
+	if call(h, bob, "GET", readsOf, "").Code != http.StatusOK {
+		t.Fatal("sharing back on should expose the reads again")
+	}
+}

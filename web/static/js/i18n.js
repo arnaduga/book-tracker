@@ -7,6 +7,10 @@ const fr = {
   'nav.main': 'Navigation principale', 'nav.library': 'Bibliothèque', 'nav.myReads': 'Mes lectures',
   'nav.add': 'Ajouter un livre', 'nav.readers': 'Lecteurs', 'nav.admin': 'Administration',
   'admin.title': 'Administration', 'admin.intro': 'Réservé aux administrateurs.', 'admin.manageReads': 'Lectures',
+  'admin.private': 'Privé',
+  'settings.privacy': 'Confidentialité', 'settings.shareLabel': 'Partager mes lectures avec les autres lecteurs',
+  'settings.shareHelp': 'Désactivé : les autres lecteurs ne voient plus ta page de lectures, tes statistiques ni ton nom dans la liste des lecteurs. Les administrateurs gardent l’accès à tes lectures pour pouvoir les gérer.',
+  'api.reads_private': 'Ce lecteur garde ses lectures privées.',
   'reads.adminNote': 'Mode administrateur : tu modifies les lectures de {name}. Les changements sont visibles par {name} et dans ses statistiques.',
   'admin.users': 'Utilisateurs', 'admin.books': 'Livres du catalogue', 'admin.badge': 'Admin',
   'admin.reads.one': '{n} lecture', 'admin.reads.other': '{n} lectures', 'admin.addedBy': 'ajouté par {name}',
@@ -60,7 +64,7 @@ const fr = {
   'delete.bodyAdmin': 'La lecture de « {title} » sera supprimée de façon définitive pour son lecteur. Le livre reste dans le catalogue.',
   'delete.confirm': 'Supprimer cette lecture', 'delete.done': 'Lecture supprimée.',
 
-  'readers.title': 'Lecteurs', 'readers.intro': 'Chacun peut voir ce que les autres ont lu.',
+  'readers.title': 'Lecteurs', 'readers.intro': 'Les lecteurs qui partagent leurs lectures peuvent être consultés par les autres.',
   'readers.reader': 'Lecteur', 'readers.you': '(toi)', 'readers.notFound': 'Ce lecteur n’existe pas.',
 
   'add.title': 'Ajouter un livre', 'add.search': 'Chercher dans le catalogue',
@@ -159,6 +163,10 @@ const en = {
   'nav.main': 'Main navigation', 'nav.library': 'Library', 'nav.myReads': 'My reads',
   'nav.add': 'Add a book', 'nav.readers': 'Readers', 'nav.admin': 'Administration',
   'admin.title': 'Administration', 'admin.intro': 'Administrators only.', 'admin.manageReads': 'Reads',
+  'admin.private': 'Private',
+  'settings.privacy': 'Privacy', 'settings.shareLabel': 'Share my reads with other readers',
+  'settings.shareHelp': 'Off: other readers no longer see your reads page, your statistics or your name in the readers list. Administrators can still access your reads so that they can manage them.',
+  'api.reads_private': 'This reader keeps their reads private.',
   'reads.adminNote': 'Administrator mode: you are editing {name}’s reads. Changes are visible to {name} and in their statistics.',
   'admin.users': 'Users', 'admin.books': 'Catalog books', 'admin.badge': 'Admin',
   'admin.reads.one': '{n} read', 'admin.reads.other': '{n} reads', 'admin.addedBy': 'added by {name}',
@@ -212,7 +220,7 @@ const en = {
   'delete.bodyAdmin': 'This reading of "{title}" will be permanently removed for its reader. The book stays in the catalog.',
   'delete.confirm': 'Delete this read', 'delete.done': 'Read deleted.',
 
-  'readers.title': 'Readers', 'readers.intro': 'Everyone can see what the others have read.',
+  'readers.title': 'Readers', 'readers.intro': 'Readers who share their reads can be viewed by the others.',
   'readers.reader': 'Reader', 'readers.you': '(you)', 'readers.notFound': 'This reader does not exist.',
 
   'add.title': 'Add a book', 'add.search': 'Search the catalog',

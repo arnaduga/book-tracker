@@ -21,6 +21,8 @@ type User struct {
 	Theme string `json:"theme"`
 	// IsAdmin is set from the identity provider's groups at each sign-in.
 	IsAdmin bool `json:"is_admin"`
+	// ShareReads says whether other readers can see this user's reads and statistics.
+	ShareReads bool `json:"share_reads"`
 }
 
 // UpsertUser creates the user on first login and refreshes name/email afterwards.
@@ -34,7 +36,7 @@ func (s *Store) UpsertUser(sub, name, email string) (User, error) {
 	}
 	var u User
 	var em, lang, theme sql.NullString
-	err = s.DB.QueryRow(`SELECT id, name, email, language, theme, is_admin FROM users WHERE oidc_sub = ?`, sub).Scan(&u.ID, &u.Name, &em, &lang, &theme, &u.IsAdmin)
+	err = s.DB.QueryRow(`SELECT id, name, email, language, theme, is_admin, share_reads FROM users WHERE oidc_sub = ?`, sub).Scan(&u.ID, &u.Name, &em, &lang, &theme, &u.IsAdmin, &u.ShareReads)
 	u.Email, u.Language, u.Theme = em.String, lang.String, theme.String
 	return u, err
 }
@@ -63,14 +65,20 @@ func (s *Store) UserBySession(token string) (User, error) {
 	var u User
 	var em, lang, theme sql.NullString
 	err := s.DB.QueryRow(`
-		SELECT u.id, u.name, u.email, u.language, u.theme, u.is_admin FROM sessions s JOIN users u ON u.id = s.user_id
+		SELECT u.id, u.name, u.email, u.language, u.theme, u.is_admin, u.share_reads FROM sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = ? AND s.expires_at > ?`,
-		hashToken(token), time.Now().UTC().Format(time.RFC3339)).Scan(&u.ID, &u.Name, &em, &lang, &theme, &u.IsAdmin)
+		hashToken(token), time.Now().UTC().Format(time.RFC3339)).Scan(&u.ID, &u.Name, &em, &lang, &theme, &u.IsAdmin, &u.ShareReads)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNoSession
 	}
 	u.Email, u.Language, u.Theme = em.String, lang.String, theme.String
 	return u, err
+}
+
+// SetShareReads stores whether the user's reads are visible to other readers.
+func (s *Store) SetShareReads(userID int64, share bool) error {
+	_, err := s.DB.Exec(`UPDATE users SET share_reads = ? WHERE id = ?`, share, userID)
+	return err
 }
 
 // SetTheme stores the user's theme override ("light", "dark", or "" to follow the system).

@@ -186,11 +186,18 @@ export function myReadsView(ctx) {
   return renderReads(ctx, ctx.me.id, true, ctx.me.name);
 }
 
+// Finds a reader by id. Readers who keep their reads private are not in the public list: administrators
+// can still reach them through the administration list.
+export async function findReader(ctx, id) {
+  let u = (await get('/api/users')).find((x) => x.id === id);
+  if (!u && ctx.me.is_admin) u = (await get('/api/admin/users')).find((x) => x.id === id);
+  if (!u) throw Object.assign(new Error(t('readers.notFound')), { status: 404 });
+  return u;
+}
+
 export async function readerView(ctx, id) {
   if (id === ctx.me.id) { location.hash = '#/'; return; }
-  const users = await get('/api/users');
-  const u = users.find((x) => x.id === id);
-  if (!u) throw Object.assign(new Error(t('readers.notFound')), { status: 404 });
+  const u = await findReader(ctx, id);
   return renderReads(ctx, id, false, u.name);
 }
 

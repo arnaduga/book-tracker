@@ -88,7 +88,8 @@ export async function adminView(ctx) {
     const users = await get('/api/admin/users');
     usersBox.replaceChildren(h('ul', { class: 'admin-list' }, users.map((u) => h('li', {},
       h('div', { class: 'admin-list__main' },
-        h('span', { class: 'item__title' }, u.name, u.is_admin && h('span', { class: 'cb-badge cb-badge--peach', style: 'margin-left:var(--space-2)' }, t('admin.badge'))),
+        h('span', { class: 'item__title' }, u.name, u.is_admin && h('span', { class: 'cb-badge cb-badge--peach', style: 'margin-left:var(--space-2)' }, t('admin.badge')),
+          u.private && h('span', { class: 'cb-badge', style: 'margin-left:var(--space-2)' }, t('admin.private'))),
         h('span', { class: 'small muted' }, [u.email, t('admin.reads', { n: u.reads })].filter(Boolean).join(' · '))),
       h('a', { class: 'cb-btn cb-btn--ghost', href: u.id === ctx.me.id ? '#/' : `#/readers/${u.id}` }, icon('book'), t('admin.manageReads')),
       u.id !== ctx.me.id && h('button', {

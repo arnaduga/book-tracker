@@ -208,8 +208,8 @@ func (s *Server) handleUpdateBook(w http.ResponseWriter, r *http.Request, _ stor
 	writeJSON(w, http.StatusOK, updated)
 }
 
-func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request, _ store.User) {
-	users, err := s.store.ListUsers()
+func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request, u store.User) {
+	users, err := s.store.ListUsers(u.ID)
 	if err != nil {
 		fail(w, err)
 		return
@@ -217,7 +217,8 @@ func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request, _ store
 	writeJSON(w, http.StatusOK, users)
 }
 
-// handleListReads returns the reads of ?user=ID (default: the caller). Everyone's reads are public.
+// handleListReads returns the reads of ?user=ID (default: the caller). Reads are visible to every reader unless
+// their owner made them private; administrators can always see them (they manage them).
 func (s *Server) handleListReads(w http.ResponseWriter, r *http.Request, u store.User) {
 	target := u.ID
 	if q := r.URL.Query().Get("user"); q != "" {
@@ -226,8 +227,13 @@ func (s *Server) handleListReads(w http.ResponseWriter, r *http.Request, u store
 			fail(w, badRequest("invalid_user", "Invalid user."))
 			return
 		}
-		if _, err := s.store.GetUser(id); err != nil {
+		shared, err := s.store.ReadsShared(id)
+		if err != nil {
 			fail(w, err)
+			return
+		}
+		if id != u.ID && !shared && !u.IsAdmin {
+			fail(w, apiError{http.StatusForbidden, "reads_private", "This reader keeps their reads private."})
 			return
 		}
 		target = id
@@ -321,6 +327,8 @@ func (s *Server) handleDeleteRead(w http.ResponseWriter, r *http.Request, u stor
 type settingsInput struct {
 	Language *string `json:"language"`
 	Theme    *string `json:"theme"`
+	// ShareReads: whether other readers may see my reads and statistics.
+	ShareReads *bool `json:"share_reads"`
 }
 
 // handleUpdateMe saves the caller's settings (UI language and theme overrides).
@@ -351,6 +359,13 @@ func (s *Server) handleUpdateMe(w http.ResponseWriter, r *http.Request, u store.
 			return
 		}
 		u.Theme = *in.Theme
+	}
+	if in.ShareReads != nil {
+		if err := s.store.SetShareReads(u.ID, *in.ShareReads); err != nil {
+			fail(w, err)
+			return
+		}
+		u.ShareReads = *in.ShareReads
 	}
 	writeJSON(w, http.StatusOK, u)
 }

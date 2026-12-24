@@ -40,7 +40,7 @@ function segmented({ label, choices, getValue, save }) {
 export function settingsView(ctx) {
   ctx.setTitle(t('settings.title'));
   // Changing the language redraws the whole app (including this page), so each paint reads fresh values.
-  const values = { language: ctx.me.language || '', theme: ctx.me.theme || '' };
+  const values = { language: ctx.me.language || '', theme: ctx.me.theme || '', shareReads: ctx.me.share_reads !== false };
 
   const language = segmented({
     label: t('settings.group'),
@@ -54,6 +54,22 @@ export function settingsView(ctx) {
     getValue: () => values.theme,
     save: async (v) => { values.theme = (await ctx.saveSettings({ theme: v })).theme; },
   });
+
+  // Privacy: a checkbox that applies immediately.
+  const share = h('input', { type: 'checkbox', checked: values.shareReads, id: 'share-reads' });
+  share.addEventListener('change', async () => {
+    share.disabled = true;
+    try {
+      values.shareReads = (await ctx.saveSettings({ share_reads: share.checked })).share_reads;
+      toast(t('settings.saved'));
+    } catch (err) {
+      share.checked = values.shareReads;
+      toast(err.message, 'error');
+    } finally {
+      share.disabled = false;
+    }
+  });
+  const shareControl = h('label', { class: 'cb-check', for: 'share-reads' }, share, t('settings.shareLabel'));
 
   // The header toggle can also change the theme while this page is open: keep the control in sync.
   const stop = onThemeChange(() => {
@@ -72,5 +88,7 @@ export function settingsView(ctx) {
     h('article', { class: 'cb-card' },
       section(t('settings.language'), language.group, `${t('settings.languageHelp')} (${lang.toUpperCase()})`),
       h('hr', { class: 'cb-divider' }),
-      section(t('settings.theme'), theme.group, t('settings.themeHelp'))));
+      section(t('settings.theme'), theme.group, t('settings.themeHelp')),
+      h('hr', { class: 'cb-divider' }),
+      section(t('settings.privacy'), shareControl, t('settings.shareHelp'))));
 }
