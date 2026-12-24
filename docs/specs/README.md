@@ -14,5 +14,8 @@ discussions with the owner and must be updated together with the code.
 Other documents: [`../pocket-id-setup.md`](../pocket-id-setup.md) (identity provider client),
 [`../local-https.md`](../local-https.md) (HTTPS for local phone tests), [`../../README.md`](../../README.md) (run, test, deploy).
 
+Every user-visible change is also recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md) (Keep a Changelog format, under
+"Unreleased" until a version is cut).
+
 Conventions: documentation, code comments and prompts are written in English; the user interface is translated
 (French and English only). Dates are ISO 8601.
