@@ -12,7 +12,7 @@ cheap to operate.
     └── sign-in redirect ──> pocket-id ┘   metadata lookups ──> BnF, Google Books, Open Library
 ```
 
-- **One binary.** The front-end files, the migrations and the changelog are embedded in the executable, so the image
+- **One binary.** The front-end files, the migrations and the release notes (`WHATS_NEW.md`) are embedded in the executable, so the image
   contains nothing else (a distroless image, no shell, no runtime).
 - **One database file.** SQLite in WAL mode, with a single connection. Writes are serialized, which is more than enough
   for a reading log, and there is no database server to run, upgrade or back up separately.

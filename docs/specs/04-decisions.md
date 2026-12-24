@@ -33,7 +33,7 @@ Newest last. "Rejected" entries are as important as accepted ones.
 | 2026-12-24 | Menu order: My reads, Statistics, Library, Readers, Settings; Administration set apart | Owner's request. |
 | 2026-12-24 | Documentation follows Diátaxis under `docs/` (tutorials, how-to, reference, explanation); specs stay in `docs/specs/` | Owner's request; each kind of page has one job. |
 | 2026-12-24 | Application version lives in the `VERSION` file (SemVer, `-dev` between releases), injected at build time; the changelog uses the same numbers; a test keeps them consistent | Owner: versioning used by the changelog and shown in the footer. |
-| 2026-12-24 | Footer shows the version; clicking it opens the changelog in a dialog (CHANGELOG.md embedded in the binary, served by `/api/changelog`) | Owner's request. |
+| 2026-12-24 | Footer shows the version; clicking it opens a "What's new" dialog (`WHATS_NEW.md` embedded in the binary, served by `/api/changelog`). `CHANGELOG.md` stays the detailed technical history and is not shown in the app | Owner's request: the displayed notes must be short and plain-language. |
 
 ## Rejected or postponed
 

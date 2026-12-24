@@ -21,8 +21,9 @@ from it:
 | Container image | The `Dockerfile` runs `cat VERSION` in the build stage. Pass `--build-arg COMMIT=<sha>` to record the commit. |
 | Startup log | `book-tracker 0.1.0-dev (29555bd) listening on :8080 ...` |
 | `GET /api/config` | Fields `version` and `commit`. |
-| Page footer | `v0.1.0-dev (29555bd)`; a click opens the changelog. |
-| `CHANGELOG.md` | Section headings `## [X.Y.Z] - YYYY-MM-DD`. |
+| Page footer | `v0.1.0-dev (29555bd)`; a click opens the release notes. |
+| `CHANGELOG.md` | Detailed technical history. Section headings `## [X.Y.Z] - YYYY-MM-DD`. |
+| `WHATS_NEW.md` | Short release notes shown in the app, same headings and layout as the changelog. |
 
 A binary built without the flags reports the version `dev`. The commit comes from the build flag, or from the VCS
 information Go embeds when building inside a git checkout.
@@ -32,8 +33,8 @@ information Go embeds when building inside a git checkout.
 `cmd/book-tracker/version_test.go` (part of `make test`) fails when:
 
 - `VERSION` is not valid Semantic Versioning;
-- `CHANGELOG.md` has no `## [Unreleased]` section;
-- `VERSION` has no `-dev` suffix but `CHANGELOG.md` has no `## [VERSION] - YYYY-MM-DD` section.
+- `CHANGELOG.md` or `WHATS_NEW.md` has no `## [Unreleased]` section;
+- `VERSION` has no `-dev` suffix but one of those files has no `## [VERSION] - YYYY-MM-DD` section.
 
 ## Commands
 
@@ -46,6 +47,6 @@ information Go embeds when building inside a git checkout.
 | Endpoint | Description |
 | --- | --- |
 | `GET /api/config` | `{"dev_login": bool, "oidc": bool, "version": "0.1.0-dev", "commit": "29555bd"}`, public. |
-| `GET /api/changelog` | `CHANGELOG.md` embedded in the binary, as `text/markdown`, public. |
+| `GET /api/changelog` | `WHATS_NEW.md` embedded in the binary, as `text/markdown`, public. |
 
 To publish a release, follow [Release a new version](../how-to/release-a-new-version.md).

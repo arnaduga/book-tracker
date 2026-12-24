@@ -7,13 +7,14 @@ The rules behind the files are in [Versioning and releases](../reference/version
 ## Prerequisites
 
 - A clean working tree on the main branch, with `make test` passing.
-- Every user-visible change since the last release is listed under `## [Unreleased]` in `CHANGELOG.md`.
+- Every change since the last release is listed under `## [Unreleased]` in `CHANGELOG.md` (technical), and every
+  user-visible one in `WHATS_NEW.md` (short, plain language).
 
 ## Steps
 
 1. **Choose the number.** Breaking change: bump the major (or the minor while the major is `0`). New feature: minor.
    Fix only: patch.
-2. **Close the changelog section.** In `CHANGELOG.md`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD`, and add a
+2. **Close the changelog sections.** In both `CHANGELOG.md` and `WHATS_NEW.md`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD`, and add a
    new empty `## [Unreleased]` above it. Update the link references at the bottom if the file has any.
 3. **Set the version.**
 
@@ -49,4 +50,4 @@ The rules behind the files are in [Versioning and releases](../reference/version
 
 ## Check that it works
 
-Open the application: the footer shows `vX.Y.Z (<commit>)` and the changelog dialog lists `vX.Y.Z` with its date.
+Open the application: the footer shows `vX.Y.Z (<commit>)` and the "What's new" dialog lists `vX.Y.Z` with its date.

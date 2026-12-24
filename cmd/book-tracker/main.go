@@ -50,7 +50,7 @@ func main() {
 	}
 	handler := server.New(st, server.Config{
 		OIDC:      oidcCfg,
-		Changelog: booktracker.Changelog,
+		Changelog: booktracker.WhatsNew,
 		DevLogin:  env("BT_DEV_LOGIN", "") == "1",
 		// Cookies are Secure whenever the public URL is https (or when forced).
 		SecureCookies: env("BT_SECURE_COOKIES", "") == "1" || strings.HasPrefix(env("BT_PUBLIC_URL", ""), "https://"),

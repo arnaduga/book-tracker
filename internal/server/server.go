@@ -46,7 +46,7 @@ type Config struct {
 	GoogleBooksAPIKey string
 	// Providers overrides the metadata sources (tests). Default: BnF, Google Books, Open Library.
 	Providers []lookup.Provider
-	// Changelog is the text served at /api/changelog (Markdown, Keep a Changelog format).
+	// Changelog is the text served at /api/changelog: the user-facing release notes (WHATS_NEW.md, Keep a Changelog layout).
 	Changelog string
 	// OIDC enables sign-in through an OpenID Connect provider (nil: only the dev login, if enabled).
 	OIDC *OIDCConfig

@@ -11,29 +11,56 @@ Nothing is released yet. This section becomes `## [0.1.0] - <date>` at the first
 
 ### Added
 
-- Reading log with editable start and end dates, several reads per book.
-- Shared book catalog: search, add by ISBN (typed or camera-scanned) or by hand.
-- ISBN lookup merging BnF, Google Books and Open Library; covers stored locally, or uploaded.
-- Statistics by year or all time, with charts.
-- Readers page, and a setting to keep your reads private.
-- French and English interface; light and dark themes.
-- Sign-in with pocket-id (OpenID Connect); administrators come from a provider group and get an Administration page
-  (users, reads, book deletion and merge).
-- Installable app (PWA).
-- Page footer showing the version; clicking it opens this changelog.
-- Dockerfile and Kubernetes manifest.
-- Documentation following Diátaxis, in `docs/`.
+- Reading log: `reads` table (several reads per book), start and end dates validated as real days, end not before start,
+  not in the future (2 days of slack for time zones); owners edit or delete their own reads only.
+- Shared book catalog: search over title, series, ISBN and author (`LIKE` with escaping); create by ISBN or by hand;
+  ISBN-13 normalised and checksum-verified, ISBN-10 converted; any signed-in user can edit a sheet or its cover.
+- ISBN lookup (`GET /api/lookup`): BnF (SRU, UNIMARC), Google Books (needs `BT_GOOGLE_BOOKS_API_KEY`) and Open Library are
+  queried in parallel with an 8 s timeout each and merged field by field, BnF first. The catalog is checked before any
+  online call.
+- Covers: downloaded server-side from an allowlist into `data/covers` under content-hash names, or uploaded
+  (`PUT /api/books/{id}/cover`, resized in the browser, 5 MB maximum, type sniffed from the content).
+- Camera scan: native `BarcodeDetector`, with a vendored ZXing 0.21.3 fallback (iOS).
+- Statistics (`#/stats`, `#/readers/:id/stats`): per year or all time; hand-made SVG charts with tooltips and a table
+  view; pure logic in `js/stats.js`.
+- Readers page and per-user "share my reads" switch (`users.share_reads`, migration 006): private readers are hidden
+  from the list and `GET /api/reads?user=` answers `403 reads_private`; administrators can still see them.
+- French and English interface (`js/i18n.js`, key parity tested), per-user language and theme stored server-side.
+- Sign-in with pocket-id: OpenID Connect code flow with PKCE (S256), state cookie plus server-side single-use state,
+  nonce in the ID token, lazy provider discovery. Administrators come from the `groups` claim (`BT_ADMIN_GROUP`) and
+  get an Administration page: users, any user's reads, catalog deletion and merge (two ticked books, explicit keep
+  choice).
+- Optional passwordless dev login (`BT_DEV_LOGIN=1`, user `admin` is an administrator) and built-in TLS
+  (`BT_TLS_CERT`, `BT_TLS_KEY`) for local tests.
+- Installable app (PWA): manifest, icons, `sw.js` (network-first for files, cache-first for hashed covers, never touches
+  `/api` or `/auth`).
+- Version in the `VERSION` file (SemVer, `-dev` between releases) injected with ldflags; the footer shows it and opens the
+  release notes (`WHATS_NEW.md`, served by `GET /api/changelog`). A test keeps `VERSION`, this file and `WHATS_NEW.md`
+  consistent.
+- Dockerfile (distroless, non-root) and Kubernetes manifest (one pod, `Recreate`, Longhorn volume, read-only root
+  filesystem, all capabilities dropped, `NetworkPolicy`).
+- Documentation following Diátaxis, in `docs/`; specifications in `docs/specs/`.
 
 ### Security
 
-- Only a hash of the session token is stored; cookies are HttpOnly, and Secure over https.
-- Administrator rights are checked on the server and refreshed at each sign-in.
-- Cross-origin requests that change data are refused (CSRF); over https the session cookie is `__Host-` prefixed.
-- Content Security Policy, Permissions-Policy and HSTS headers; the front-end no longer uses inline scripts.
-- Administrator actions need a sign-in less than 24 hours old, so removing someone from the admin group takes effect within a day.
-- The dev login cannot be enabled together with an https public URL.
-- Per-user rate limits on ISBN lookups, cover uploads and book edits.
-- Replaced or removed covers are deleted from disk; data directory and cover files are no longer world-readable.
-- Kubernetes manifest: image pinned by version instead of `latest`, and a NetworkPolicy limiting traffic.
-- Length limits on all book text fields; an unknown reader ID looks the same as a private reader.
-- Cover downloads are limited to allowed hosts, over https, with size and type checks.
+- Sessions: random 256-bit token, only its SHA-256 is stored; cookie HttpOnly, SameSite=Lax, `Secure` and named
+  `__Host-session` when `BT_PUBLIC_URL` is https; 30-day lifetime.
+- CSRF: `http.CrossOriginProtection` refuses cross-origin and same-site (sibling subdomain) requests that change data,
+  judging by `Origin` / `Sec-Fetch-Site`; requests without those headers (curl, tests) pass.
+- Headers: Content Security Policy (`script-src 'self'`, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`;
+  inline styles still allowed), Permissions-Policy (camera for self only), HSTS over https, `nosniff`,
+  `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`. The two inline scripts moved to `js/theme-init.js` and
+  `js/sw-register.js`.
+- Administrator rights are checked on the server and read from the provider at sign-in only; administrator routes
+  also refuse sessions older than 24 hours (`403 admin_reauth`), so a demoted administrator loses access within a day.
+- The program refuses to start with `BT_DEV_LOGIN=1` when `BT_PUBLIC_URL` is https.
+- Per-user in-memory token-bucket rate limits (`429 rate_limited` with `Retry-After`): lookups 20 then 1 per 3 s,
+  cover uploads 10 then 1 per 6 s, book create/update 30 then 1 per 2 s.
+- Input limits: 64 KiB JSON bodies, unknown fields rejected, length caps on every book text field; an unknown user ID
+  answers like a private reader, so IDs cannot be probed.
+- Cover downloads: https only, allowlisted hosts (redirects included), 5 MB maximum, placeholder rejection, image type
+  from magic bytes; replaced or removed cover files are deleted when no book uses them; data directory `0750`, cover
+  files `0640`.
+- Error log lines quote provider-supplied text (`%q`); the Google Books key is masked in logs.
+- Kubernetes: image pinned by version instead of `latest`, `imagePullPolicy: IfNotPresent`, `NetworkPolicy` (DNS, HTTPS to
+  public addresses only, ingress on 8080).

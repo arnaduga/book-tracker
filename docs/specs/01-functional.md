@@ -95,8 +95,9 @@ data, the service worker only keeps the app shell as a fallback.
 ## Version and changelog
 
 - The page footer, on every page including sign-in, shows the application name, version and short commit.
-- Clicking the version opens a dialog with the changelog (releases newest first, grouped as in Keep a Changelog).
-  The changelog is written in English whatever the interface language.
+- Clicking the version opens a dialog titled "What's new" (releases newest first), fed by `WHATS_NEW.md`: short, plain-language release notes.
+  They are written in English whatever the interface language. The detailed technical history is `CHANGELOG.md`
+  (not shown in the app).
 
 ## Non-goals (for now)
 

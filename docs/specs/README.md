@@ -14,8 +14,9 @@ discussions with the owner and must be updated together with the code.
 Other documents: [`../how-to/connect-pocket-id.md`](../how-to/connect-pocket-id.md) (identity provider client),
 [`../how-to/use-local-https.md`](../how-to/use-local-https.md) (HTTPS for local phone tests), [`../../README.md`](../../README.md) (overview), and the [Diátaxis documentation index](../README.md).
 
-Every user-visible change is also recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md) (Keep a Changelog format, under
-"Unreleased" until a version is cut).
+Every change is also recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md) (detailed and technical, Keep a Changelog
+format, under "Unreleased" until a version is cut), and every user-visible one in
+[`../../WHATS_NEW.md`](../../WHATS_NEW.md) (short and plain-language, shown in the app).
 
 Conventions: documentation, code comments and prompts are written in English; the user interface is translated
 (French and English only). Dates are ISO 8601.

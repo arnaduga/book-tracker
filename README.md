@@ -35,7 +35,7 @@ The documentation follows the [Diátaxis](https://diataxis.fr/) framework. Start
 | Look something up | [Reference](docs/README.md#reference): configuration, HTTP API, data model, commands, versioning |
 | Understand why | [Explanation](docs/README.md#explanation): architecture, authentication, sources, statistics, privacy |
 | Know what is planned or decided | [Specifications](docs/specs/README.md) |
-| See what changed | [CHANGELOG.md](CHANGELOG.md), also shown from the version in the app's footer |
+| See what changed | [WHATS_NEW.md](WHATS_NEW.md), shown from the version in the app's footer; technical details in [CHANGELOG.md](CHANGELOG.md) |
 
 ## Project layout
 

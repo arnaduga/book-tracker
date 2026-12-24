@@ -1,4 +1,4 @@
-// Reads CHANGELOG.md (Keep a Changelog format) and shows it in a dialog. Everything is built from text nodes.
+// Reads the release notes (WHATS_NEW.md, Keep a Changelog layout, served at /api/changelog) and shows them in a dialog. Everything is built from text nodes.
 
 import { h, modal } from './dom.js';
 import { t } from './i18n.js';

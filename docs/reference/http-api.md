@@ -54,7 +54,7 @@ each code and ignores the message.
 | --- | --- |
 | `GET /healthz` | `200 ok`, or `503` when the database does not answer within 2 s. |
 | `GET /api/config` | `{"dev_login", "oidc", "version", "commit"}`. |
-| `GET /api/changelog` | `CHANGELOG.md` as `text/markdown`. |
+| `GET /api/changelog` | The release notes (`WHATS_NEW.md`) as `text/markdown`. |
 | `GET /covers/{name}` | A cover image. |
 | `GET /auth/login` | Starts the OIDC flow (when enabled). |
 | `GET /auth/callback` | OIDC redirect target. |

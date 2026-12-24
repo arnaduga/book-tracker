@@ -3,7 +3,8 @@ package booktracker
 
 import _ "embed"
 
-// Changelog is CHANGELOG.md, shown to users from the version in the page footer.
+// WhatsNew is WHATS_NEW.md, the short, user-friendly release notes shown from the version in the page footer.
+// The detailed technical history stays in CHANGELOG.md, which is not embedded.
 //
-//go:embed CHANGELOG.md
-var Changelog string
+//go:embed WHATS_NEW.md
+var WhatsNew string
