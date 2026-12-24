@@ -79,8 +79,8 @@ prefers English). A user's explicit choice overrides the browser. Every key exis
 
 - **Users**: list with read counts, admin and private badges; delete a user (their reads and sessions go; books they
   added stay; they get a fresh empty account if they sign in again; an admin cannot delete themself).
-- **User reads**: open any user's reads in an "administrator mode" notice, edit dates, finish, delete.
-  Adding a read on behalf of someone is not implemented.
+- **User reads**: open any user's reads in an "administrator mode" notice, edit dates, finish, delete, and **add a read
+  on their behalf** (button "Add a read": pick a catalog book, then the dates).
 - **Catalog**: search; delete a book that has no reads; **merge duplicates**: tick exactly two books (the merge button
   is only enabled then), then explicitly choose the book to keep (no default; confirm disabled until chosen). Reads
   move to the kept book, the other is deleted, and the kept book adopts its cover if it had none.

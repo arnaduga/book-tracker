@@ -23,7 +23,7 @@ export function seriesBadge(book) {
 // With `admin`, edits a read that belongs to someone else through the administrator endpoint.
 const readUrl = (read, admin) => (admin ? `/api/admin/reads/${read.id}` : `/api/reads/${read.id}`);
 
-export function openReadDialog({ book, read, onSaved, admin = false }) {
+export function openReadDialog({ book, read, onSaved, admin = false, forUser = null }) {
   modal((dlg, close) => {
     const start = h('input', { class: 'cb-input', type: 'date', name: 'started_on', required: true, value: read ? read.started_on : today(), max: today() });
     const end = h('input', { class: 'cb-input', type: 'date', name: 'finished_on', value: read ? read.finished_on || '' : '', max: today() });
@@ -48,7 +48,7 @@ export function openReadDialog({ book, read, onSaved, admin = false }) {
       const body = { book_id: book.id, started_on: start.value, finished_on: end.value };
       try {
         if (read) await put(readUrl(read, admin), body);
-        else await post('/api/reads', body);
+        else await post(forUser ? `/api/admin/users/${forUser}/reads` : '/api/reads', body);
         close();
         toast(read ? t('readDialog.updated') : t('readDialog.added'));
         onSaved && onSaved();
@@ -60,6 +60,35 @@ export function openReadDialog({ book, read, onSaved, admin = false }) {
       }
     });
     dlg.append(form);
+  });
+}
+
+// Administrators: pick a catalog book, then record a read for another reader.
+function addReadForDialog(userId, name, onSaved) {
+  modal((dlg, close) => {
+    const input = h('input', { class: 'cb-input', type: 'search', autocomplete: 'off', 'aria-label': t('picker.search') });
+    const results = h('div', { 'aria-live': 'polite', style: 'margin-top:var(--space-4);max-height:50vh;overflow-y:auto' });
+    let seq = 0;
+    async function run() {
+      const mine = ++seq;
+      let books;
+      try { books = await get(`/api/books?q=${encodeURIComponent(input.value.trim())}`); } catch (err) { if (mine === seq) results.replaceChildren(h('p', { class: 'form-error', role: 'alert' }, err.message)); return; }
+      if (mine !== seq) return;
+      results.replaceChildren(books.length
+        ? h('ul', { class: 'items', style: 'gap:var(--space-1)' }, books.map((b) => h('li', { style: 'display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-2) 0' },
+          h('div', { style: 'display:flex;flex-direction:column;min-width:0' }, h('span', { class: 'item__title' }, b.title), h('span', { class: 'small muted' }, authorsLine(b))),
+          h('div', {},
+            h('button', { class: 'cb-btn cb-btn--secondary', type: 'button', onclick: () => { close(); openReadDialog({ book: b, forUser: userId, onSaved }); } }, t('picker.choose'))))))
+        : h('p', { class: 'muted' }, t('add.noMatch')));
+    }
+    let timer;
+    input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 250); });
+    dlg.append(
+      h('h2', { class: 'cb-dialog__title' }, t('picker.title', { name })),
+      h('label', { class: 'cb-field', style: 'margin-top:var(--space-4)' }, h('span', { class: 'cb-field__label' }, t('picker.search')), input),
+      results,
+      h('div', { class: 'cb-dialog__actions' }, h('button', { class: 'cb-btn cb-btn--ghost', type: 'button', onclick: close }, t('common.cancel'))));
+    run();
   });
 }
 
@@ -175,7 +204,8 @@ async function renderReads(ctx, userId, mine, name) {
     head(title, mine ? null : h('a', { href: '#/readers', class: 'cb-link' }, t('nav.readers')), h('div', { class: 'cb-row', style: 'padding:0' }, h('div', { class: 'cb-tiles' },
       h('div', { class: 'cb-tile' }, h('div', { class: 'cb-tile__label' }, t('reads.finishedTile')), h('div', { class: 'cb-tile__value' }, String(finished))),
       h('div', { class: 'cb-tile' }, h('div', { class: 'cb-tile__label' }, t('reads.readingTile')), h('div', { class: 'cb-tile__value' }, String(reading)))),
-      h('a', { class: 'cb-btn cb-btn--secondary', href: mine ? '#/stats' : `#/readers/${userId}/stats` }, icon('chart'), t('nav.stats')))),
+      h('a', { class: 'cb-btn cb-btn--secondary', href: mine ? '#/stats' : `#/readers/${userId}/stats` }, icon('chart'), t('nav.stats')),
+      admin && h('button', { class: 'cb-btn cb-btn--secondary', type: 'button', onclick: () => addReadForDialog(userId, name, reload) }, icon('plus'), t('reads.adminAdd')))),
     admin && h('aside', { class: 'cb-callout' },
       h('span', { class: 'cb-callout__icon' }, icon('shield')),
       h('div', {}, h('div', { class: 'cb-callout__label' }, t('admin.title')), h('p', {}, boldName(t('reads.adminNote', { name: NAME_MARK }), name)))),

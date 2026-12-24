@@ -42,6 +42,7 @@ All `/api/*` routes need a session cookie unless noted.
 | `GET/POST /api/reads` (`?user=ID`), `PUT/DELETE /api/reads/{id}` | reads; others' reads refused with `reads_private` |
 | `GET /covers/{name}` | cover files, immutable cache |
 | `GET /api/admin/users`, `DELETE /api/admin/users/{id}` | administrators only |
+| `POST /api/admin/users/{id}/reads` | add a read for that user (same validation; 404 if the user or book is unknown) |
 | `PUT/DELETE /api/admin/reads/{id}` | edit/delete any read (same validation) |
 | `GET /api/admin/books`, `DELETE /api/admin/books/{id}`, `POST /api/admin/books/{id}/merge` | catalog administration |
 | `GET /auth/login`, `GET /auth/callback`, `POST /auth/logout` | OIDC flow and sign-out |

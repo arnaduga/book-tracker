@@ -50,6 +50,7 @@ const fr = {
   'unit.day.one': '{n} jour', 'unit.day.other': '{n} jours', 'unit.pagesPerDay': '{n} pages/jour', 'unit.pages': '{n} pages',
 
   'reads.title': 'Mes lectures', 'reads.titleOf': 'Lectures de {name}',
+  'reads.adminAdd': 'Ajouter une lecture', 'picker.title': 'Ajouter une lecture pour {name}', 'picker.search': 'Chercher un livre du catalogue', 'picker.choose': 'Choisir',
   'reads.finishedTile': 'Terminés', 'reads.readingTile': 'En cours',
   'reads.sectionReading': 'En cours de lecture', 'reads.sectionFinished': 'Terminés',
   'reads.emptyTitle': 'Aucun livre enregistré', 'reads.emptyText': 'Ajoute le premier livre que tu as lu ou que tu lis.',
@@ -212,6 +213,7 @@ const en = {
   'unit.day.one': '{n} day', 'unit.day.other': '{n} days', 'unit.pagesPerDay': '{n} pages/day', 'unit.pages': '{n} pages',
 
   'reads.title': 'My reads', 'reads.titleOf': '{name}’s reads',
+  'reads.adminAdd': 'Add a read', 'picker.title': 'Add a read for {name}', 'picker.search': 'Search the catalog', 'picker.choose': 'Choose',
   'reads.finishedTile': 'Finished', 'reads.readingTile': 'Reading now',
   'reads.sectionReading': 'Reading now', 'reads.sectionFinished': 'Finished',
   'reads.emptyTitle': 'No books logged yet', 'reads.emptyText': 'Add the first book you have read or are reading.',

@@ -107,6 +107,7 @@ Dates are `YYYY-MM-DD`. `finished_on` is empty or absent while the book is being
 | --- | --- |
 | `GET /api/admin/users` | All users with counts and role. |
 | `DELETE /api/admin/users/{id}` | Deletes a user and their reads. |
+| `POST /api/admin/users/{id}/reads` | Adds a read for that reader. Same body as `POST /api/reads`; `404` if the reader or the book does not exist. |
 | `PUT /api/admin/reads/{id}` | Updates any reader's read. |
 | `DELETE /api/admin/reads/{id}` | Deletes any reader's read. |
 | `GET /api/admin/books?q=` | Catalog books with their read counts. |

@@ -41,6 +41,12 @@ Nothing is released yet. This section becomes `## [0.1.0] - <date>` at the first
   filesystem, all capabilities dropped, `NetworkPolicy`).
 - Documentation following Diátaxis, in `docs/`; specifications in `docs/specs/`.
 
+### Added (administration)
+
+- `POST /api/admin/users/{id}/reads`: an administrator can add a read for another user (same validation as the owner's;
+  `404` for an unknown user or book). The reader page shows an "Add a read" button in administrator mode, with a catalog
+  picker.
+
 ### Security
 
 - Sessions: random 256-bit token, only its SHA-256 is stored; cookie HttpOnly, SameSite=Lax, `Secure` and named

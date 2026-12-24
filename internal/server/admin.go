@@ -49,6 +49,30 @@ func (s *Server) handleAdminDeleteUser(w http.ResponseWriter, r *http.Request, u
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// handleAdminCreateRead records a read on behalf of another user, with the same validation as for its owner.
+func (s *Server) handleAdminCreateRead(w http.ResponseWriter, r *http.Request, u store.User) {
+	userID, err := pathID(r)
+	var in readInput
+	if err == nil {
+		err = decode(w, r, &in)
+	}
+	if err == nil {
+		err = in.validate()
+	}
+	if err == nil {
+		_, err = s.store.ReadsShared(userID) // only checks that the user exists
+	}
+	var id int64
+	if err == nil {
+		id, err = s.store.CreateRead(userID, in.BookID, in.StartedOn, in.FinishedOn)
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]int64{"id": id})
+}
+
 // handleAdminUpdateRead edits the dates of any user's read, with the same validation as for its owner.
 func (s *Server) handleAdminUpdateRead(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)

@@ -40,4 +40,4 @@ Newest last. "Rejected" entries are as important as accepted ones.
 - Password + TOTP in pocket-id: not offered by pocket-id.
 - Android APK/TWA/Capacitor: not needed for a private installation (revisit for the Play Store).
 - Rankings, goals, social features, comics/manga: out of scope for now.
-- Audit log for admin actions, adding a read on behalf of a user, general settings page: not requested yet.
+- Audit log for admin actions, general settings page: not requested yet.

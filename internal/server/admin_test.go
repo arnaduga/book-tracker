@@ -15,7 +15,7 @@ func TestAdminEndpointsRequireAdmin(t *testing.T) {
 	for _, c := range [][2]string{
 		{"GET", "/api/admin/users"}, {"DELETE", "/api/admin/users/1"}, {"GET", "/api/admin/books"},
 		{"DELETE", "/api/admin/books/1"}, {"POST", "/api/admin/books/1/merge"},
-		{"PUT", "/api/admin/reads/1"}, {"DELETE", "/api/admin/reads/1"},
+		{"PUT", "/api/admin/reads/1"}, {"DELETE", "/api/admin/reads/1"}, {"POST", "/api/admin/users/1/reads"},
 	} {
 		if rec := call(h, bob, c[0], c[1], `{"into":2}`); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), `"forbidden"`) {
 			t.Errorf("%s %s as a regular user: %d %s", c[0], c[1], rec.Code, rec.Body.String())
@@ -196,5 +196,39 @@ func TestPrivateReads(t *testing.T) {
 	call(h, alice, "PUT", "/api/me", `{"share_reads":true}`)
 	if call(h, bob, "GET", readsOf, "").Code != http.StatusOK {
 		t.Fatal("sharing back on should expose the reads again")
+	}
+}
+
+func TestAdminAddsReadForAnotherUser(t *testing.T) {
+	h := newTestServer(t, true)
+	admin, bob := login(t, h, "admin"), login(t, h, "bob")
+	var me struct{ ID int }
+	rec := call(h, bob, "GET", "/api/me", "")
+	if err := json.Unmarshal(rec.Body.Bytes(), &me); err != nil {
+		t.Fatal(err)
+	}
+	var book struct{ ID int }
+	if err := json.Unmarshal(call(h, bob, "POST", "/api/books", `{"title":"Dune"}`).Body.Bytes(), &book); err != nil {
+		t.Fatal(err)
+	}
+	url := "/api/admin/users/" + itoa(me.ID) + "/reads"
+	body := `{"book_id":` + itoa(book.ID) + `,"started_on":"2026-01-02","finished_on":"2026-01-10"}`
+	if rec := call(h, admin, "POST", url, body); rec.Code != http.StatusCreated {
+		t.Fatalf("admin add: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := call(h, bob, "GET", "/api/reads", ""); !strings.Contains(rec.Body.String(), `"started_on":"2026-01-02"`) {
+		t.Errorf("bob does not see the read: %s", rec.Body.String())
+	}
+	if rec := call(h, admin, "GET", "/api/reads", ""); strings.Contains(rec.Body.String(), "2026-01-02") {
+		t.Errorf("the read must belong to bob, not to the admin: %s", rec.Body.String())
+	}
+	if rec := call(h, admin, "POST", "/api/admin/users/99999/reads", body); rec.Code != http.StatusNotFound {
+		t.Errorf("unknown user: %d", rec.Code)
+	}
+	if rec := call(h, admin, "POST", url, `{"book_id":99999,"started_on":"2026-01-02"}`); rec.Code != http.StatusNotFound {
+		t.Errorf("unknown book: %d", rec.Code)
+	}
+	if rec := call(h, admin, "POST", url, `{"book_id":`+itoa(book.ID)+`,"started_on":"2999-01-02"}`); rec.Code != http.StatusBadRequest {
+		t.Errorf("future date: %d", rec.Code)
 	}
 }

@@ -1,6 +1,6 @@
 # Make someone an administrator
 
-Goal: give a reader access to the **Administration** page (users, their reads, catalog clean-up).
+Goal: give a reader access to the **Administration** page (users, their reads (view, edit, add), catalog clean-up).
 
 Administrators are not stored in the application: the role comes from a **group in pocket-id** and is re-read at every
 sign-in. See [Authentication and roles](../explanation/authentication-and-roles.md) for the reasoning.
