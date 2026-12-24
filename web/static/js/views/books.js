@@ -1,4 +1,4 @@
-import { h, icon, toast, fmtDay } from '../dom.js';
+import { h, icon, toast, fmtDay, busyOverlay } from '../dom.js';
 import { get, post, put, api } from '../api.js';
 import { t } from '../i18n.js';
 import { openScanner } from '../scan.js';
@@ -21,10 +21,11 @@ export async function addBookView(ctx) {
   // A scanned barcode goes straight to the book: its sheet if the catalog has it, else the creation form.
   async function onScanned(isbn) {
     toast(t('scan.found', { isbn }));
+    const hideBusy = busyOverlay(t('lookup.busy'), t('lookup.busyDetail'));
     try {
       const res = await get(`/api/lookup?isbn=${isbn}`);
       if (res.existing) { location.hash = `#/book/${res.existing.id}`; return; }
-    } catch { /* the form will show the lookup error */ }
+    } catch { /* the form will show the lookup error */ } finally { hideBusy(); }
     location.hash = `#/book/new?isbn=${isbn}`;
   }
 
@@ -148,12 +149,16 @@ export async function bookFormView(ctx, id) {
   const lookupBtn = h('button', { class: 'cb-btn cb-btn--secondary', type: 'button' }, icon('search'), t('lookup.button'));
 
   const setIfEmpty = (el, value) => { if (value && !el.value.trim()) el.value = value; };
+  let lookingUp = false;
   async function runLookup() {
+    if (lookingUp) return;
     const isbn = f.isbn13.value.trim();
     lookupStatus.replaceChildren();
     if (!isbn) { f.isbn13.focus(); toast(t('lookup.needIsbn'), 'error'); return; }
+    lookingUp = true;
     lookupBtn.disabled = true;
     lookupBtn.setAttribute('aria-busy', 'true');
+    const hideBusy = busyOverlay(t('lookup.busy'), t('lookup.busyDetail'));
     try {
       const res = await get(`/api/lookup?isbn=${encodeURIComponent(isbn)}`);
       if (res.existing) {
@@ -180,6 +185,8 @@ export async function bookFormView(ctx, id) {
     } catch (err) {
       lookupStatus.replaceChildren(h('p', { class: 'form-error', role: 'alert' }, err.message));
     } finally {
+      hideBusy();
+      lookingUp = false;
       lookupBtn.disabled = false;
       lookupBtn.removeAttribute('aria-busy');
     }
@@ -242,6 +249,8 @@ export async function bookFormView(ctx, id) {
     }
     save.disabled = true;
     save.setAttribute('aria-busy', 'true');
+    // Saving can download the cover on the server (and upload a picture): show progress.
+    const hideBusy = busyOverlay(t('book.saving'), body.cover_url || coverBlob ? t('book.savingCover') : '');
     try {
       const saved = editing ? await put(`/api/books/${id}`, body) : await post('/api/books', body);
       try {
@@ -257,6 +266,8 @@ export async function bookFormView(ctx, id) {
       error.hidden = false;
       save.disabled = false;
       save.removeAttribute('aria-busy');
+    } finally {
+      hideBusy();
     }
   });
 

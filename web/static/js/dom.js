@@ -104,3 +104,31 @@ export function initials(text) {
   const words = (text || '?').split(/\s+/).filter(Boolean);
   return (words[0][0] + (words[1] ? words[1][0] : '')).toUpperCase();
 }
+
+/**
+ * Full-screen "busy" overlay for slow operations (online ISBN lookup): a dimmed scrim with a small animated
+ * book (lines being written) and a message. It only appears after `delay` ms, so fast answers do not flash it.
+ * Returns a function that removes it.
+ */
+export function busyOverlay(message, detail = '', delay = 200) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 64 64');
+  svg.setAttribute('width', '72');
+  svg.setAttribute('height', '72');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = `
+    <rect x="12" y="12" width="44" height="44" rx="5" fill="var(--ink)"/>
+    <rect class="busy-book__cover" x="6" y="6" width="44" height="44" rx="5" fill="var(--mint)" stroke="var(--line)" stroke-width="2"/>
+    <rect x="6" y="6" width="10" height="44" rx="5" fill="var(--peach)" stroke="var(--line)" stroke-width="2"/>
+    <rect class="busy-book__line" style="--i:0" x="23" y="16" width="20" height="4" rx="2" fill="var(--ink)"/>
+    <rect class="busy-book__line" style="--i:1" x="23" y="25" width="14" height="4" rx="2" fill="var(--ink)"/>
+    <rect class="busy-book__line" style="--i:2" x="23" y="34" width="18" height="4" rx="2" fill="var(--ink)"/>`;
+  const box = h('div', { class: 'busy', role: 'status', 'aria-live': 'polite' },
+    h('div', { class: 'busy__card' }, svg,
+      h('p', { class: 'busy__title' }, message),
+      detail && h('p', { class: 'busy__detail small muted' }, detail)));
+  let shown = false;
+  const timer = setTimeout(() => { shown = true; document.body.append(box); }, delay);
+  return () => { clearTimeout(timer); if (shown) box.remove(); };
+}

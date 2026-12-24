@@ -126,3 +126,17 @@ dialog.scan .small { margin-top: var(--space-3) !important; }
 .admin-list > li > .cb-check { flex: none; }
 .admin-list > li > .admin-list__main { flex: 1 1 200px; }
 .merge-option { align-items: flex-start; padding: var(--space-2) 0; }
+
+/* Busy overlay (ISBN lookup) */
+.busy { position: fixed; inset: 0; z-index: var(--z-overlay); display: grid; place-items: center; padding: var(--space-4);
+  background: color-mix(in srgb, var(--bg) 78%, transparent); cursor: progress; }
+.busy__card { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); text-align: center; max-width: 360px;
+  padding: var(--space-6) var(--space-8); background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-hard); }
+.busy__title { margin: 0; font-weight: 700; }
+.busy__detail { margin: 0; }
+.busy-book__line { transform-box: fill-box; transform-origin: left center; animation: busy-write 1.5s ease-in-out infinite; animation-delay: calc(var(--i) * .25s); }
+.busy-book__cover { animation: busy-bob 1.5s ease-in-out infinite; }
+@keyframes busy-write { 0% { transform: scaleX(0); } 45%, 80% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+@keyframes busy-bob { 50% { transform: translate(1px, 1px); } }
+@media (prefers-reduced-motion: reduce) { .busy-book__line, .busy-book__cover { animation: none; } }
