@@ -1,0 +1,103 @@
+# Deploy to Kubernetes
+
+Goal: run Book tracker on your cluster: one pod, a persistent volume for the database and covers, sign-in through
+pocket-id, HTTPS through your ingress.
+
+> The image has been built and run locally, and the manifest parses, but **it has never been applied to a real cluster**.
+> Expect to adjust names (storage class, ingress class, registry) to your setup.
+
+## Prerequisites
+
+- A cluster with a `longhorn` storage class (or change `storageClassName` in the manifest).
+- An ingress controller and a DNS name for the application, served over HTTPS.
+- A container registry the cluster can pull from.
+- A pocket-id OIDC client ([Connect pocket-id](connect-pocket-id.md)), with the final callback URL
+  `https://<app-url>/auth/callback` added.
+- `docker` and `kubectl` on your machine, with `kubectl` pointing at the right cluster (check with
+  `kubectl config current-context`).
+
+## Steps
+
+1. **Build and push the image.**
+
+   ```sh
+   docker build -t <registry>/book-tracker:latest .
+   docker push <registry>/book-tracker:latest
+   ```
+
+2. **Fill in the manifest** `deploy/k8s/book-tracker.yaml`:
+
+   | Placeholder | Value |
+   | --- | --- |
+   | `CHANGE_ME_REGISTRY/book-tracker:latest` | the image you pushed |
+   | `BT_PUBLIC_URL` | the final HTTPS address, for example `https://books.example.org` |
+   | `BT_OIDC_CLIENT_ID` | the pocket-id client id |
+
+   `BT_OIDC_ISSUER` and `BT_ADMIN_GROUP` are already set for this installation; change them if yours differ.
+
+3. **Create the namespace and the Secret** (the secrets never go in the manifest):
+
+   ```sh
+   kubectl create namespace book-tracker
+   kubectl -n book-tracker create secret generic book-tracker \
+     --from-literal=BT_OIDC_CLIENT_SECRET='<client secret>' \
+     --from-literal=GOOGLE_BOOKS_API_KEY='<books api key>'
+   ```
+
+   The Google key is optional: leave it out to skip that source.
+
+4. **Apply the manifest.**
+
+   ```sh
+   kubectl apply -f deploy/k8s/book-tracker.yaml
+   kubectl -n book-tracker rollout status deployment/book-tracker
+   ```
+
+5. **Expose the service** with an Ingress for your controller. This is an example; the manifest does not include one:
+
+   ```yaml
+   apiVersion: networking.k8s.io/v1
+   kind: Ingress
+   metadata:
+     name: book-tracker
+     namespace: book-tracker
+   spec:
+     ingressClassName: <your-ingress-class>
+     tls:
+       - hosts: [books.example.org]
+         secretName: <your-tls-secret>
+     rules:
+       - host: books.example.org
+         http:
+           paths:
+             - path: /
+               pathType: Prefix
+               backend:
+                 service:
+                   name: book-tracker
+                   port:
+                     name: http
+   ```
+
+## Check that it works
+
+```sh
+kubectl -n book-tracker logs deployment/book-tracker
+```
+
+The log shows `OIDC sign-in enabled (...)` and `listening on :8080`. Then open `https://<app-url>`: the sign-in page
+offers **Sign in with pocket-id**. After signing in, an administrator sees **Administration**.
+
+## Updating
+
+Push a new image tag, change the `image:` line (or use `kubectl rollout restart`), and apply. The strategy is
+`Recreate`: the old pod stops before the new one starts, so there is a few seconds of downtime but never two writers on
+the database.
+
+## Things to keep in mind
+
+- Keep **one replica**: SQLite has a single writer. Do not scale the deployment up.
+- Do **not** set `BT_DEV_LOGIN` or `BT_TLS_CERT` in the cluster.
+- Back up the volume: [Back up and restore](back-up-and-restore.md).
+
+See also: [Configuration reference](../reference/configuration.md), [Architecture](../explanation/architecture.md).

@@ -3,13 +3,21 @@ import { t, setLanguage, hasKey } from './i18n.js';
 import { settingsView } from './views/settings.js';
 import { statsView, readerStatsView } from './views/stats.js';
 import { adminView } from './views/admin.js';
+import { openChangelog } from './changelog.js';
 import { applyTheme, isDark, onThemeChange } from './theme.js';
 import { get, post, put, ApiError } from './api.js';
 import { myReadsView, readersView, readerView } from './views/reads.js';
 import { addBookView, bookFormView, bookSheetView } from './views/books.js';
 
 const app = document.getElementById('app');
-const state = { me: null };
+const state = { me: null, version: '', commit: '' };
+
+// Page footer: the application name and its version (from /api/config).
+function footer() {
+  const v = state.version ? `v${state.version}${state.commit ? ` (${state.commit})` : ''}` : '';
+  return h('footer', { class: 'app-footer' }, t('app.name.a') + t('app.name.b'),
+    v && h('button', { class: 'app-footer__version', type: 'button', 'aria-label': t('footer.changelog', { version: state.version }), onclick: () => openChangelog(state.version) }, v));
+}
 
 const ROUTES = [
   [/^#?\/?$/, () => myReadsView(ctx())],
@@ -146,7 +154,8 @@ function renderShell() {
       h('span', { class: 'user-chip' }, h('span', { class: 'cb-avatar', 'aria-hidden': 'true' }, state.me.name.slice(0, 2).toUpperCase()), state.me.name),
       h('button', { class: 'cb-btn cb-btn--icon', type: 'button', 'aria-label': t('nav.signOut'), onclick: signOut }, icon('logout')),
       themeButton()),
-    h('div', { class: 'shell' }, sidebar(), main));
+    h('div', { class: 'shell' }, sidebar(), main),
+    footer());
 }
 
 async function route() {
@@ -200,12 +209,14 @@ function showLogin(config = { dev_login: false, oidc: false }) {
   if (!config.dev_login && !config.oidc) {
     card.append(h('p', { class: 'cb-field__error' }, t('login.notConfigured')));
   }
-  app.replaceChildren(h('main', { class: 'login' }, card));
+  app.replaceChildren(h('main', { class: 'login' }, card), footer());
 }
 
 async function boot() {
   let config = { dev_login: false, oidc: false };
   try { config = await get('/api/config'); } catch { /* keep defaults */ }
+  state.version = config.version || '';
+  state.commit = config.commit || '';
   try { setLanguage(localStorage.getItem('lang')); } catch { /* private mode */ }
   try {
     state.me = await get('/api/me');

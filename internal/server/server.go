@@ -13,6 +13,7 @@ import (
 
 	"github.com/arnaud/book-tracker/internal/lookup"
 	"github.com/arnaud/book-tracker/internal/store"
+	"github.com/arnaud/book-tracker/internal/version"
 )
 
 const (
@@ -33,6 +34,8 @@ type Config struct {
 	GoogleBooksAPIKey string
 	// Providers overrides the metadata sources (tests). Default: BnF, Google Books, Open Library.
 	Providers []lookup.Provider
+	// Changelog is the text served at /api/changelog (Markdown, Keep a Changelog format).
+	Changelog string
 	// OIDC enables sign-in through an OpenID Connect provider (nil: only the dev login, if enabled).
 	OIDC *OIDCConfig
 	// Covers overrides the cover downloader (tests).
@@ -69,6 +72,7 @@ func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
 
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("GET /api/config", s.handleConfig)
+	mux.HandleFunc("GET /api/changelog", s.handleChangelog)
 	mux.HandleFunc("GET /api/me", s.requireUser(s.handleMe))
 	mux.HandleFunc("PUT /api/me", s.requireUser(s.handleUpdateMe))
 	mux.HandleFunc("GET /api/users", s.requireUser(s.handleListUsers))
@@ -164,11 +168,21 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 // handleConfig tells the (unauthenticated) front-end how sign-in works.
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]bool{"dev_login": s.cfg.DevLogin, "oidc": s.oidc != nil})
+	writeJSON(w, http.StatusOK, map[string]any{"dev_login": s.cfg.DevLogin, "oidc": s.oidc != nil, "version": version.Version, "commit": version.CommitShort()})
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request, u store.User) {
 	writeJSON(w, http.StatusOK, u)
+}
+
+// handleChangelog serves the changelog as Markdown. It is public, like the version in /api/config.
+func (s *Server) handleChangelog(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.Changelog == "" {
+		fail(w, store.ErrNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	_, _ = w.Write([]byte(s.cfg.Changelog))
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {

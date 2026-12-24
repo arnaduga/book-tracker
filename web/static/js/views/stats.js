@@ -1,4 +1,4 @@
-import { h, icon } from '../dom.js';
+import { h, icon, show } from '../dom.js';
 import { get } from '../api.js';
 import { t, locale } from '../i18n.js';
 import { barChart, dotChart, hBarChart, tableView, fmtNumber } from '../charts.js';
@@ -108,7 +108,7 @@ export async function statsView(ctx, userId, name) {
     if (langData.length) rankings.push(rankCard(t('stats.chartLanguages'), langPlot, langData));
     if (authorData.length) rankings.push(rankCard(t('stats.chartAuthors'), authorPlot, authorData));
 
-    body.replaceChildren(
+    show(body,
       tiles,
       h('div', { class: 'charts' }, cards),
       rankings.length && h('div', { class: 'charts' }, rankings));

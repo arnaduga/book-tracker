@@ -4,7 +4,11 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/book-tracker ./cmd/book-tracker
+# VERSION is read from the file; COMMIT is optional (the build context has no .git): --build-arg COMMIT=$(git rev-parse HEAD)
+ARG COMMIT=""
+RUN CGO_ENABLED=0 go build -trimpath \
+    -ldflags="-s -w -X github.com/arnaud/book-tracker/internal/version.Version=$(cat VERSION) -X github.com/arnaud/book-tracker/internal/version.Commit=${COMMIT}" \
+    -o /out/book-tracker ./cmd/book-tracker
 
 # The binary embeds the web files and is fully static (pure-Go SQLite), so a minimal image is enough.
 FROM gcr.io/distroless/static-debian12:nonroot

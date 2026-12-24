@@ -1,4 +1,4 @@
-import { h, icon, toast, modal, today, fmtDay, daysBetween, initials } from '../dom.js';
+import { h, icon, toast, modal, today, fmtDay, daysBetween, initials, show } from '../dom.js';
 import { get, post, put, del } from '../api.js';
 import { t } from '../i18n.js';
 
@@ -171,7 +171,7 @@ async function renderReads(ctx, userId, mine, name) {
   const reading = reads.length - finished;
   const title = mine ? t('reads.title') : t('reads.titleOf', { name });
   ctx.setTitle(title);
-  ctx.main.replaceChildren(
+  show(ctx.main,
     head(title, mine ? null : h('a', { href: '#/readers', class: 'cb-link' }, t('nav.readers')), h('div', { class: 'cb-row', style: 'padding:0' }, h('div', { class: 'cb-tiles' },
       h('div', { class: 'cb-tile' }, h('div', { class: 'cb-tile__label' }, t('reads.finishedTile')), h('div', { class: 'cb-tile__value' }, String(finished))),
       h('div', { class: 'cb-tile' }, h('div', { class: 'cb-tile__label' }, t('reads.readingTile')), h('div', { class: 'cb-tile__value' }, String(reading)))),

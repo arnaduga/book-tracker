@@ -13,8 +13,10 @@ import (
 	"syscall"
 	"time"
 
+	booktracker "github.com/arnaud/book-tracker"
 	"github.com/arnaud/book-tracker/internal/server"
 	"github.com/arnaud/book-tracker/internal/store"
+	"github.com/arnaud/book-tracker/internal/version"
 	"github.com/arnaud/book-tracker/web"
 )
 
@@ -44,8 +46,9 @@ func main() {
 	}
 	oidcCfg := oidcFromEnv()
 	handler := server.New(st, server.Config{
-		OIDC:     oidcCfg,
-		DevLogin: env("BT_DEV_LOGIN", "") == "1",
+		OIDC:      oidcCfg,
+		Changelog: booktracker.Changelog,
+		DevLogin:  env("BT_DEV_LOGIN", "") == "1",
 		// Cookies are Secure whenever the public URL is https (or when forced).
 		SecureCookies: env("BT_SECURE_COOKIES", "") == "1" || strings.HasPrefix(env("BT_PUBLIC_URL", ""), "https://"),
 		CoversDir:     filepath.Join(dataDir, "covers"),
@@ -77,7 +80,7 @@ func main() {
 		srv.Shutdown(shutdown)
 	}()
 
-	log.Printf("listening on %s (data: %s)", addr, dataDir)
+	log.Printf("book-tracker %s listening on %s (data: %s)", version.String(), addr, dataDir)
 	// Optional built-in HTTPS for local tests on a phone (the camera needs a secure origin).
 	// In the cluster TLS is terminated by the ingress, so these stay unset there.
 	certFile, keyFile := env("BT_TLS_CERT", ""), env("BT_TLS_KEY", "")

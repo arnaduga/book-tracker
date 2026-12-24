@@ -89,3 +89,12 @@ func TestPWAFilesAreServedPublicly(t *testing.T) {
 		}
 	}
 }
+
+func TestConfigExposesVersion(t *testing.T) {
+	h := newTestServer(t, false)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/config", nil))
+	if !strings.Contains(rec.Body.String(), `"version":`) {
+		t.Fatalf("config should expose the version: %s", rec.Body.String())
+	}
+}

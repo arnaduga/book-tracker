@@ -11,8 +11,8 @@ discussions with the owner and must be updated together with the code.
 | [04-decisions.md](04-decisions.md) | Dated decision log (including what was decided *against*) |
 | [05-status.md](05-status.md) | What is done, what was verified how, what is open |
 
-Other documents: [`../pocket-id-setup.md`](../pocket-id-setup.md) (identity provider client),
-[`../local-https.md`](../local-https.md) (HTTPS for local phone tests), [`../../README.md`](../../README.md) (run, test, deploy).
+Other documents: [`../how-to/connect-pocket-id.md`](../how-to/connect-pocket-id.md) (identity provider client),
+[`../how-to/use-local-https.md`](../how-to/use-local-https.md) (HTTPS for local phone tests), [`../../README.md`](../../README.md) (overview), and the [Diátaxis documentation index](../README.md).
 
 Every user-visible change is also recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md) (Keep a Changelog format, under
 "Unreleased" until a version is cut).

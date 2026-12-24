@@ -8,7 +8,8 @@ Reads and catalog; ISBN lookup (BnF, Open Library; Google Books coded); covers (
 code; statistics with charts; readers and privacy switch; settings (language, theme, privacy); French/English UI;
 OIDC sign-in with pocket-id (works locally with the real provider); administrator role from groups and the
 Administration page (users, user reads, catalog delete/merge); Dockerfile and Kubernetes manifest (without Ingress);
-PWA files; busy overlay; Library rename and menu order.
+PWA files; busy overlay; Library rename and menu order; Diátaxis documentation; application version, footer and
+changelog dialog.
 
 ## Verification level
 
@@ -30,7 +31,7 @@ PWA files; busy overlay; Library rename and menu order.
 2. Confirm in pocket-id that the `groups` claim carries `books-tracker-admin` (the app logs the configured admin group
    at startup; the menu "Administration" must appear for an admin).
 3. Test Google Books with the real key.
-4. Real phone tests (camera, install) once HTTPS is back on the table (`docs/local-https.md`).
+4. Real phone tests (camera, install) once HTTPS is back on the table (`docs/how-to/use-local-https.md`).
 5. Admin ideas not decided: general settings, audit log, adding a read for a user, orphaned cover clean-up,
    blocking a user.
 6. Unchecked UI details: sidebar at the largest sizes in light theme, edit-book form beyond the cover.

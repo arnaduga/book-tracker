@@ -20,6 +20,12 @@ export function h(tag, props, ...kids) {
   return el;
 }
 
+// Replaces the children of `parent` like h() does: null, undefined and false are skipped, so `cond && h(...)` is safe.
+// (The native replaceChildren() would write the text "false" or "0".)
+export function show(parent, ...kids) {
+  parent.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false));
+}
+
 // Lucide-style 2px stroke icons (static markup only).
 const ICONS = {
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',

@@ -3,7 +3,8 @@
 All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project intends to adhere
-to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once it has a first release.
+to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The current version is in the `VERSION` file; see
+[Versioning and releases](docs/reference/versioning-and-releases.md).
 
 ## [Unreleased]
 
@@ -12,6 +13,12 @@ When the first version is cut, this section becomes `## [0.1.0] - <date>` and a 
 
 ### Added
 
+- Application version: the `VERSION` file is the single source (injected into the binary and the image, shown in the
+  startup log and in `/api/config`). A test checks that it is valid Semantic Versioning and matches this changelog.
+- Page footer with the version and commit; clicking the version opens a dialog showing this changelog
+  (served by `/api/changelog`, embedded in the binary).
+- Documentation organized with Diátaxis: a tutorial, how-to guides, reference and explanation pages under `docs/`, and a
+  shorter README that links to them.
 - Reading log: reads with editable start and end dates, "finish today", delete; several reads per book.
 - Shared book catalog editable by any reader: search by title, author, series or ISBN; manual creation, also without ISBN.
 - Book sheet: cover, title, subtitle, series and number, authors, publisher, publication date, pages, language,
@@ -47,6 +54,8 @@ When the first version is cut, this section becomes `## [0.1.0] - <date>` and a 
 
 ### Fixed
 
+- Pages no longer print the text "false" when an optional block is absent (new `show()` helper next to the DOM helpers).
+- The page footer stays at the bottom of the window on short pages, including the sign-in page, without adding a scrollbar.
 - Search field stretched in height on the Library page.
 - Stale styles after an update: static files are now sent with `Cache-Control: no-cache`.
 - Focus ring around the page title after navigation.

@@ -92,6 +92,12 @@ prefers English). A user's explicit choice overrides the browser. Every key exis
 The app can be installed on a phone (manifest, icons, service worker). There is no offline data: the server holds the
 data, the service worker only keeps the app shell as a fallback.
 
+## Version and changelog
+
+- The page footer, on every page including sign-in, shows the application name, version and short commit.
+- Clicking the version opens a dialog with the changelog (releases newest first, grouped as in Keep a Changelog).
+  The changelog is written in English whatever the interface language.
+
 ## Non-goals (for now)
 
 Comic/manga specifics, rankings or social features, reading goals, import/export, e-mail notifications, a native app,

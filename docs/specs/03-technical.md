@@ -57,7 +57,7 @@ All `/api/*` routes need a session cookie unless noted.
 - Administrator = the `groups` claim contains `BT_ADMIN_GROUP`; refreshed at each sign-in.
 - Sessions: random token in an HttpOnly, SameSite=Lax cookie (`Secure` when `BT_PUBLIC_URL` is https), only the SHA-256
   hash is stored. Dev login sets the user named `admin` as administrator.
-- pocket-id offers passkeys only (no password, no TOTP). See `docs/pocket-id-setup.md`: Confidential client, callback
+- pocket-id offers passkeys only (no password, no TOTP). See `docs/how-to/connect-pocket-id.md`: Confidential client, callback
   `<BT_PUBLIC_URL>/auth/callback`, allowed groups = users and admin groups.
 
 ## Online sources and covers

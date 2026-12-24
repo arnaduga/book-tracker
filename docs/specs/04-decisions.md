@@ -31,6 +31,9 @@ Newest last. "Rejected" entries are as important as accepted ones.
 | 2026-12-24 | Busy overlay (animated book) for lookup, scan lookup and save | Perceptible latency; shown after 200 ms to avoid flashes. |
 | 2026-12-24 | "Add a book" page renamed **Library**, route `#/library` (alias `#/add`), group title "Menu" | The page is mostly catalog search. |
 | 2026-12-24 | Menu order: My reads, Statistics, Library, Readers, Settings; Administration set apart | Owner's request. |
+| 2026-12-24 | Documentation follows Diátaxis under `docs/` (tutorials, how-to, reference, explanation); specs stay in `docs/specs/` | Owner's request; each kind of page has one job. |
+| 2026-12-24 | Application version lives in the `VERSION` file (SemVer, `-dev` between releases), injected at build time; the changelog uses the same numbers; a test keeps them consistent | Owner: versioning used by the changelog and shown in the footer. |
+| 2026-12-24 | Footer shows the version; clicking it opens the changelog in a dialog (CHANGELOG.md embedded in the binary, served by `/api/changelog`) | Owner's request. |
 
 ## Rejected or postponed
 
