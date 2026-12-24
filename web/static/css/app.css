@@ -121,3 +121,8 @@ dialog.scan .small { margin-top: var(--space-3) !important; }
   padding: var(--space-3) 0; border-bottom: 1px solid var(--hairline); }
 .admin-list > li:last-child { border-bottom: 0; }
 .admin-list__main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; }
+
+.admin-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-3) 0; }
+.admin-list > li > .cb-check { flex: none; }
+.admin-list > li > .admin-list__main { flex: 1 1 200px; }
+.merge-option { align-items: flex-start; padding: var(--space-2) 0; }

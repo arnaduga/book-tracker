@@ -30,56 +30,51 @@ function confirmDialog({ title, body, confirmLabel, run, onDone }) {
   });
 }
 
-// Merge a duplicate into the book to keep: step 1 pick the book to keep, step 2 confirm.
-function mergeDialog(source, onDone) {
+// Merge two selected books: choose which one to keep, then confirm. The other one's reads move onto it.
+function mergeDialog(pair, onDone) {
   modal((dlg, close) => {
-    const input = h('input', { class: 'cb-input', type: 'search', autocomplete: 'off', 'aria-label': t('admin.mergeSearch') });
-    const results = h('div', { class: 'cb-stack', style: 'padding:0' });
+    // No default: deleting the wrong book is not undoable, so the admin must choose explicitly.
+    let keep = null;
     const error = h('p', { class: 'form-error', role: 'alert', hidden: true });
-    let timer;
+    const body = h('p', { class: 'cb-dialog__body', 'aria-live': 'polite' });
+    const ok = h('button', { class: 'cb-btn cb-btn--danger', type: 'button', disabled: true }, t('admin.mergeConfirm'));
+    const drop = () => pair.find((b) => b.id !== keep.id);
+    const paint = () => {
+      body.textContent = keep ? t('admin.mergeBody', { from: drop().title, to: keep.title }) : t('admin.mergeChoose');
+      ok.disabled = !keep;
+    };
 
-    async function search() {
-      const found = (await get(`/api/admin/books?q=${encodeURIComponent(input.value)}`)).filter((b) => b.id !== source.id);
-      results.replaceChildren(found.length
-        ? h('ul', { class: 'admin-list' }, found.map((b) => h('li', {},
-          h('div', { class: 'admin-list__main' },
-            h('span', { class: 'item__title' }, b.title),
-            h('span', { class: 'small muted' }, [authorsLine(b), b.isbn13].filter(Boolean).join(' · '))),
-          h('button', { class: 'cb-btn cb-btn--secondary', type: 'button', onclick: () => confirmStep(b) }, t('admin.keepThis')))))
-        : h('p', { class: 'muted' }, t('add.noMatch')));
-    }
-    input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => search().catch(() => {}), 250); });
+    ok.addEventListener('click', async () => {
+      ok.disabled = true;
+      try {
+        await post(`/api/admin/books/${drop().id}/merge`, { into: keep.id });
+        close();
+        toast(t('admin.done'));
+        onDone();
+      } catch (err) {
+        error.textContent = err.message;
+        error.hidden = false;
+        ok.disabled = false;
+      }
+    });
 
-    function confirmStep(target) {
-      const ok = h('button', { class: 'cb-btn cb-btn--danger', type: 'button' }, t('admin.mergeConfirm'));
-      ok.addEventListener('click', async () => {
-        ok.disabled = true;
-        try {
-          await post(`/api/admin/books/${source.id}/merge`, { into: target.id });
-          close();
-          toast(t('admin.done'));
-          onDone();
-        } catch (err) {
-          error.textContent = err.message;
-          error.hidden = false;
-          ok.disabled = false;
-        }
-      });
-      dlg.replaceChildren(
-        h('h2', { class: 'cb-dialog__title' }, t('admin.mergeTitle')),
-        h('p', { class: 'cb-dialog__body' }, t('admin.mergeBody', { from: source.title, to: target.title })),
-        error,
-        h('div', { class: 'cb-dialog__actions' },
-          h('button', { class: 'cb-btn cb-btn--ghost', type: 'button', onclick: close }, t('common.cancel')), ok));
-    }
+    const option = (b) => {
+      const input = h('input', { type: 'radio', name: 'keep', value: String(b.id) });
+      input.addEventListener('change', () => { keep = b; paint(); });
+      return h('label', { class: 'cb-check merge-option' }, input,
+        h('span', { class: 'admin-list__main' },
+          h('span', { class: 'item__title' }, b.title),
+          h('span', { class: 'small muted' }, [authorsLine(b), b.isbn13, t('admin.reads', { n: b.reads })].filter(Boolean).join(' · '))));
+    };
 
+    paint();
     dlg.append(
-      h('h2', { class: 'cb-dialog__title' }, t('admin.mergePick', { title: source.title })),
-      h('label', { class: 'cb-field' }, h('span', { class: 'cb-field__label' }, t('admin.mergeSearch')), input),
-      results,
+      h('h2', { class: 'cb-dialog__title' }, t('admin.mergeTitle')),
+      h('fieldset', { class: 'cb-fieldset' }, h('legend', { class: 'cb-field__label' }, t('admin.mergeKeep')), pair.map(option)),
+      body,
+      error,
       h('div', { class: 'cb-dialog__actions' },
-        h('button', { class: 'cb-btn cb-btn--ghost', type: 'button', onclick: close }, t('common.cancel'))));
-    search().catch(() => {});
+        h('button', { class: 'cb-btn cb-btn--ghost', type: 'button', onclick: close }, t('common.cancel')), ok));
   });
 }
 
@@ -104,23 +99,47 @@ export async function adminView(ctx) {
       }, icon('trash'), t('admin.deleteUser'))))));
   }
 
+  // Books ticked for merging; kept across searches so the two books can be found separately.
+  const selected = new Map();
+  const mergeBtn = h('button', { class: 'cb-btn cb-btn--secondary', type: 'button', disabled: true }, t('admin.mergeSelected'));
+  const selectionInfo = h('p', { class: 'small muted', 'aria-live': 'polite', style: 'margin:0' });
+  mergeBtn.addEventListener('click', () => mergeDialog([...selected.values()], () => { selected.clear(); loadBooks(); }));
+
+  function paintSelection() {
+    mergeBtn.disabled = selected.size !== 2;
+    selectionInfo.textContent = selected.size === 0
+      ? t('admin.selectHint')
+      : t('admin.selectedList', { titles: [...selected.values()].map((b) => `« ${b.title} »`).join(', ') });
+    for (const box of booksBox.querySelectorAll('input[type=checkbox]')) {
+      box.disabled = selected.size >= 2 && !box.checked;
+    }
+  }
+
   async function loadBooks() {
     const books = await get(`/api/admin/books?q=${encodeURIComponent(search.value)}`);
     booksBox.replaceChildren(books.length
-      ? h('ul', { class: 'admin-list' }, books.map((b) => h('li', {},
-        h('div', { class: 'admin-list__main' },
-          h('a', { class: 'item__title', href: `#/book/${b.id}` }, b.title),
-          h('span', { class: 'small muted' }, [authorsLine(b), t('admin.reads', { n: b.reads }), b.added_by && t('admin.addedBy', { name: b.added_by })].filter(Boolean).join(' · '))),
-        h('div', { class: 'cb-row', style: 'padding:0' },
-          h('button', { class: 'cb-btn cb-btn--ghost', type: 'button', onclick: () => mergeDialog(b, loadBooks) }, t('admin.merge')),
+      ? h('ul', { class: 'admin-list' }, books.map((b) => {
+        const box = h('input', { type: 'checkbox', checked: selected.has(b.id), 'aria-label': t('admin.select', { title: b.title }) });
+        box.addEventListener('change', () => {
+          if (box.checked) selected.set(b.id, b); else selected.delete(b.id);
+          paintSelection();
+        });
+        return h('li', {},
+          h('label', { class: 'cb-check' }, box),
+          h('div', { class: 'admin-list__main' },
+            h('a', { class: 'item__title', href: `#/book/${b.id}` }, b.title),
+            h('span', { class: 'small muted' }, [authorsLine(b), t('admin.reads', { n: b.reads }), b.added_by && t('admin.addedBy', { name: b.added_by })].filter(Boolean).join(' · '))),
           h('button', {
             class: 'cb-btn cb-btn--ghost', type: 'button', disabled: b.reads > 0, title: b.reads > 0 ? t('admin.inUseHint') : undefined,
             onclick: () => confirmDialog({
               title: t('admin.deleteBook'), body: t('admin.deleteBookBody', { title: b.title }), confirmLabel: t('admin.deleteBook'),
-              run: () => del(`/api/admin/books/${b.id}`), onDone: loadBooks,
+              run: () => del(`/api/admin/books/${b.id}`), onDone: () => { selected.delete(b.id); loadBooks(); },
             }),
-          }, icon('trash'), t('admin.deleteBook'))))))
+          }, icon('trash'), t('admin.deleteBook')));
+      }))
       : h('p', { class: 'muted' }, t('add.noMatch')));
+    // Books of the selection that are not in the current results keep their place in the count.
+    paintSelection();
   }
 
   let timer;
@@ -133,6 +152,7 @@ export async function adminView(ctx) {
     h('div', { class: 'page-head' }, h('h1', { class: 'display' }, t('admin.title')), h('p', { class: 'muted' }, t('admin.intro'))),
     h('div', { class: 'stack-4' },
       section(t('admin.users'), usersBox),
-      section(t('admin.books'), h('label', { class: 'cb-field' }, h('span', { class: 'cb-field__label' }, t('admin.searchBooks')), search), booksBox)));
+      section(t('admin.books'), h('label', { class: 'cb-field' }, h('span', { class: 'cb-field__label' }, t('admin.searchBooks')), search),
+        h('div', { class: 'admin-toolbar' }, mergeBtn, selectionInfo), booksBox)));
   await Promise.all([loadUsers(), loadBooks()]);
 }
