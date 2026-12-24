@@ -17,6 +17,30 @@ func (s *Store) SetUserAdmin(userID int64, admin bool) error {
 	return err
 }
 
+// AdminUpdateRead changes the dates of any user's read.
+func (s *Store) AdminUpdateRead(id int64, startedOn, finishedOn string) error {
+	res, err := s.DB.Exec(`UPDATE reads SET started_on = ?, finished_on = ? WHERE id = ?`, startedOn, nullStr(finishedOn), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// AdminDeleteRead removes any user's read.
+func (s *Store) AdminDeleteRead(id int64) error {
+	res, err := s.DB.Exec(`DELETE FROM reads WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // AdminUser is a user as listed on the administration page.
 type AdminUser struct {
 	ID        int64  `json:"id"`

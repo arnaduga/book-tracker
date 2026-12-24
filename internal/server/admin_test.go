@@ -15,6 +15,7 @@ func TestAdminEndpointsRequireAdmin(t *testing.T) {
 	for _, c := range [][2]string{
 		{"GET", "/api/admin/users"}, {"DELETE", "/api/admin/users/1"}, {"GET", "/api/admin/books"},
 		{"DELETE", "/api/admin/books/1"}, {"POST", "/api/admin/books/1/merge"},
+		{"PUT", "/api/admin/reads/1"}, {"DELETE", "/api/admin/reads/1"},
 	} {
 		if rec := call(h, bob, c[0], c[1], `{"into":2}`); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), `"forbidden"`) {
 			t.Errorf("%s %s as a regular user: %d %s", c[0], c[1], rec.Code, rec.Body.String())
@@ -105,3 +106,37 @@ func TestAdminUsersBooksMergeDelete(t *testing.T) {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+func TestAdminManagesOtherUsersReads(t *testing.T) {
+	h := newTestServer(t, true)
+	admin, bob := login(t, h, "admin"), login(t, h, "bob")
+	var book struct{ ID int }
+	json.Unmarshal(call(h, bob, "POST", "/api/books", `{"title":"Dune","authors":["Frank Herbert"]}`).Body.Bytes(), &book)
+	var read struct{ ID int }
+	json.Unmarshal(call(h, bob, "POST", "/api/reads", `{"book_id":`+itoa(book.ID)+`,"started_on":"2026-01-01"}`).Body.Bytes(), &read)
+	path := "/api/admin/reads/" + itoa(read.ID)
+
+	// A regular user still cannot touch someone else's read through the normal endpoint.
+	if rec := call(h, admin, "PUT", "/api/reads/"+itoa(read.ID), `{"book_id":1,"started_on":"2026-01-01"}`); rec.Code != http.StatusNotFound {
+		t.Fatalf("owner-only endpoint: %d", rec.Code)
+	}
+	// The admin can fix the dates (validated like for the owner), and the owner sees the change.
+	if rec := call(h, admin, "PUT", path, `{"started_on":"2026-01-05","finished_on":"2026-01-02"}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid dates: %d", rec.Code)
+	}
+	if rec := call(h, admin, "PUT", path, `{"started_on":"2026-01-05","finished_on":"2026-01-20"}`); rec.Code != http.StatusNoContent {
+		t.Fatalf("admin update: %d", rec.Code)
+	}
+	if rec := call(h, bob, "GET", "/api/reads", ""); !strings.Contains(rec.Body.String(), `"finished_on":"2026-01-20"`) {
+		t.Fatalf("owner should see the fix: %s", rec.Body.String())
+	}
+	if rec := call(h, admin, "PUT", "/api/admin/reads/99999", `{"started_on":"2026-01-05"}`); rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown read: %d", rec.Code)
+	}
+	if rec := call(h, admin, "DELETE", path, ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("admin delete: %d", rec.Code)
+	}
+	if rec := call(h, bob, "GET", "/api/reads", ""); strings.Contains(rec.Body.String(), "Dune") {
+		t.Fatalf("read should be gone: %s", rec.Body.String())
+	}
+}

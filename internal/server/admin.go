@@ -44,6 +44,38 @@ func (s *Server) handleAdminDeleteUser(w http.ResponseWriter, r *http.Request, u
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// handleAdminUpdateRead edits the dates of any user's read, with the same validation as for its owner.
+func (s *Server) handleAdminUpdateRead(w http.ResponseWriter, r *http.Request, u store.User) {
+	id, err := pathID(r)
+	var in readInput
+	if err == nil {
+		err = decode(w, r, &in)
+	}
+	if err == nil {
+		err = in.validate()
+	}
+	if err == nil {
+		err = s.store.AdminUpdateRead(id, in.StartedOn, in.FinishedOn)
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) handleAdminDeleteRead(w http.ResponseWriter, r *http.Request, u store.User) {
+	id, err := pathID(r)
+	if err == nil {
+		err = s.store.AdminDeleteRead(id)
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *Server) handleAdminBooks(w http.ResponseWriter, r *http.Request, u store.User) {
 	books, err := s.store.AdminBooks(r.URL.Query().Get("q"), 50)
 	if err != nil {

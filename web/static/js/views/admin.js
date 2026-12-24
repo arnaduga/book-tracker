@@ -90,6 +90,7 @@ export async function adminView(ctx) {
       h('div', { class: 'admin-list__main' },
         h('span', { class: 'item__title' }, u.name, u.is_admin && h('span', { class: 'cb-badge cb-badge--peach', style: 'margin-left:var(--space-2)' }, t('admin.badge'))),
         h('span', { class: 'small muted' }, [u.email, t('admin.reads', { n: u.reads })].filter(Boolean).join(' · '))),
+      h('a', { class: 'cb-btn cb-btn--ghost', href: u.id === ctx.me.id ? '#/' : `#/readers/${u.id}` }, icon('book'), t('admin.manageReads')),
       u.id !== ctx.me.id && h('button', {
         class: 'cb-btn cb-btn--ghost', type: 'button',
         onclick: () => confirmDialog({

@@ -20,7 +20,10 @@ export function seriesBadge(book) {
 }
 
 // Dialog to start a reading or edit the dates of an existing one.
-export function openReadDialog({ book, read, onSaved }) {
+// With `admin`, edits a read that belongs to someone else through the administrator endpoint.
+const readUrl = (read, admin) => (admin ? `/api/admin/reads/${read.id}` : `/api/reads/${read.id}`);
+
+export function openReadDialog({ book, read, onSaved, admin = false }) {
   modal((dlg, close) => {
     const start = h('input', { class: 'cb-input', type: 'date', name: 'started_on', required: true, value: read ? read.started_on : today(), max: today() });
     const end = h('input', { class: 'cb-input', type: 'date', name: 'finished_on', value: read ? read.finished_on || '' : '', max: today() });
@@ -44,7 +47,7 @@ export function openReadDialog({ book, read, onSaved }) {
       save.setAttribute('aria-busy', 'true');
       const body = { book_id: book.id, started_on: start.value, finished_on: end.value };
       try {
-        if (read) await put(`/api/reads/${read.id}`, body);
+        if (read) await put(readUrl(read, admin), body);
         else await post('/api/reads', body);
         close();
         toast(read ? t('readDialog.updated') : t('readDialog.added'));
@@ -60,14 +63,14 @@ export function openReadDialog({ book, read, onSaved }) {
   });
 }
 
-function confirmDelete(read, onDone) {
+function confirmDelete(read, onDone, admin = false) {
   modal((dlg, close) => {
     const error = h('p', { class: 'form-error', role: 'alert', hidden: true });
     const ok = h('button', { class: 'cb-btn cb-btn--danger', type: 'button' }, t('delete.confirm'));
     ok.addEventListener('click', async () => {
       ok.disabled = true;
       try {
-        await del(`/api/reads/${read.id}`);
+        await del(readUrl(read, admin));
         close();
         toast(t('delete.done'));
         onDone();
@@ -79,14 +82,14 @@ function confirmDelete(read, onDone) {
     });
     dlg.append(
       h('h2', { class: 'cb-dialog__title' }, t('delete.title')),
-      h('p', { class: 'cb-dialog__body' }, t('delete.body', { title: read.book.title })),
+      h('p', { class: 'cb-dialog__body' }, t(admin ? 'delete.bodyAdmin' : 'delete.body', { title: read.book.title })),
       error,
       h('div', { class: 'cb-dialog__actions' },
         h('button', { class: 'cb-btn cb-btn--ghost', type: 'button', onclick: close }, t('common.cancel')), ok));
   });
 }
 
-function readItem(read, mine, reload) {
+function readItem(read, mine, reload, admin = false) {
   const b = read.book;
   const done = !!read.finished_on;
   const badges = h('div', { class: 'cb-row' },
@@ -106,27 +109,27 @@ function readItem(read, mine, reload) {
       h('span', { class: 'small muted' }, authorsLine(b)),
       badges,
       h('span', { class: 'small' }, done ? t('reads.rangeDone', { from: fmtDay(read.started_on), to: fmtDay(read.finished_on) }) : t('reads.startedOn', { from: fmtDay(read.started_on) }))));
-  if (mine) {
+  if (mine || admin) {
     const actions = h('div', { class: 'item__actions' });
     if (!done) {
       actions.append(h('button', { class: 'cb-btn cb-btn--secondary', type: 'button', onclick: async (e) => {
         e.currentTarget.disabled = true;
         try {
-          await put(`/api/reads/${read.id}`, { book_id: b.id, started_on: read.started_on, finished_on: today() < read.started_on ? read.started_on : today() });
+          await put(readUrl(read, admin), { book_id: b.id, started_on: read.started_on, finished_on: today() < read.started_on ? read.started_on : today() });
           toast(t('reads.markedFinished'));
           reload();
         } catch (err) { toast(err.message, 'error'); e.currentTarget.disabled = false; }
       } }, icon('check'), t('reads.finishToday')));
     }
     actions.append(
-      h('button', { class: 'cb-btn cb-btn--ghost', type: 'button', onclick: () => openReadDialog({ book: b, read, onSaved: reload }) }, icon('edit'), t('reads.editDates')),
-      h('button', { class: 'cb-btn cb-btn--ghost', type: 'button', onclick: () => confirmDelete(read, reload) }, icon('trash'), t('reads.delete')));
+      h('button', { class: 'cb-btn cb-btn--ghost', type: 'button', onclick: () => openReadDialog({ book: b, read, onSaved: reload, admin }) }, icon('edit'), t('reads.editDates')),
+      h('button', { class: 'cb-btn cb-btn--ghost', type: 'button', onclick: () => confirmDelete(read, reload, admin) }, icon('trash'), t('reads.delete')));
     li.append(actions);
   }
   return li;
 }
 
-function readsCard(reads, mine, reload) {
+function readsCard(reads, mine, reload, admin = false) {
   if (!reads.length) {
     return mine
       ? h('div', { class: 'cb-empty' },
@@ -140,7 +143,7 @@ function readsCard(reads, mine, reload) {
   const card = h('article', { class: 'cb-card' });
   const section = (title, list) => h('section', { class: 'cb-section' },
     h('div', { class: 'cb-section__head' }, h('h2', { class: 'cb-section__title' }, title), h('span', { class: 'cb-section__meta' }, String(list.length))),
-    h('ul', { class: 'items' }, list.map((r) => readItem(r, mine, reload))));
+    h('ul', { class: 'items' }, list.map((r) => readItem(r, mine, reload, admin))));
   if (reading.length) card.append(section(t('reads.sectionReading'), reading));
   if (reading.length && finished.length) card.append(h('hr', { class: 'cb-divider' }));
   if (finished.length) card.append(section(t('reads.sectionFinished'), finished));
@@ -156,6 +159,7 @@ function head(title, eyebrow, meta) {
 
 async function renderReads(ctx, userId, mine, name) {
   const reload = () => renderReads(ctx, userId, mine, name);
+  const admin = !mine && !!ctx.me.is_admin;
   const reads = await get(`/api/reads?user=${userId}`);
   const finished = reads.filter((r) => r.finished_on).length;
   const reading = reads.length - finished;
@@ -166,7 +170,10 @@ async function renderReads(ctx, userId, mine, name) {
       h('div', { class: 'cb-tile' }, h('div', { class: 'cb-tile__label' }, t('reads.finishedTile')), h('div', { class: 'cb-tile__value' }, String(finished))),
       h('div', { class: 'cb-tile' }, h('div', { class: 'cb-tile__label' }, t('reads.readingTile')), h('div', { class: 'cb-tile__value' }, String(reading)))),
       h('a', { class: 'cb-btn cb-btn--secondary', href: mine ? '#/stats' : `#/readers/${userId}/stats` }, icon('chart'), t('nav.stats')))),
-    readsCard(reads, mine, reload));
+    admin && h('aside', { class: 'cb-callout' },
+      h('span', { class: 'cb-callout__icon' }, icon('shield')),
+      h('div', {}, h('div', { class: 'cb-callout__label' }, t('admin.title')), h('p', {}, t('reads.adminNote', { name })))),
+    readsCard(reads, mine, reload, admin));
 }
 
 export function myReadsView(ctx) {

@@ -74,6 +74,8 @@ func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
 	mux.HandleFunc("GET /api/users", s.requireUser(s.handleListUsers))
 	mux.HandleFunc("GET /api/admin/users", s.requireAdmin(s.handleAdminUsers))
 	mux.HandleFunc("DELETE /api/admin/users/{id}", s.requireAdmin(s.handleAdminDeleteUser))
+	mux.HandleFunc("PUT /api/admin/reads/{id}", s.requireAdmin(s.handleAdminUpdateRead))
+	mux.HandleFunc("DELETE /api/admin/reads/{id}", s.requireAdmin(s.handleAdminDeleteRead))
 	mux.HandleFunc("GET /api/admin/books", s.requireAdmin(s.handleAdminBooks))
 	mux.HandleFunc("DELETE /api/admin/books/{id}", s.requireAdmin(s.handleAdminDeleteBook))
 	mux.HandleFunc("POST /api/admin/books/{id}/merge", s.requireAdmin(s.handleAdminMergeBook))

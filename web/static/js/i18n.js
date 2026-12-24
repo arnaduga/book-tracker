@@ -6,7 +6,8 @@ const fr = {
 
   'nav.main': 'Navigation principale', 'nav.library': 'Bibliothèque', 'nav.myReads': 'Mes lectures',
   'nav.add': 'Ajouter un livre', 'nav.readers': 'Lecteurs', 'nav.admin': 'Administration',
-  'admin.title': 'Administration', 'admin.intro': 'Réservé aux administrateurs.',
+  'admin.title': 'Administration', 'admin.intro': 'Réservé aux administrateurs.', 'admin.manageReads': 'Lectures',
+  'reads.adminNote': 'Mode administrateur : tu modifies les lectures de {name}. Les changements sont visibles par {name} et dans ses statistiques.',
   'admin.users': 'Utilisateurs', 'admin.books': 'Livres du catalogue', 'admin.badge': 'Admin',
   'admin.reads.one': '{n} lecture', 'admin.reads.other': '{n} lectures', 'admin.addedBy': 'ajouté par {name}',
   'admin.searchBooks': 'Rechercher un livre', 'admin.done': 'C’est fait.',
@@ -56,6 +57,7 @@ const fr = {
 
   'delete.title': 'Supprimer cette lecture ?',
   'delete.body': 'Ta lecture de « {title} » sera supprimée. Le livre reste dans le catalogue.',
+  'delete.bodyAdmin': 'La lecture de « {title} » sera supprimée de façon définitive pour son lecteur. Le livre reste dans le catalogue.',
   'delete.confirm': 'Supprimer cette lecture', 'delete.done': 'Lecture supprimée.',
 
   'readers.title': 'Lecteurs', 'readers.intro': 'Chacun peut voir ce que les autres ont lu.',
@@ -156,7 +158,8 @@ const en = {
 
   'nav.main': 'Main navigation', 'nav.library': 'Library', 'nav.myReads': 'My reads',
   'nav.add': 'Add a book', 'nav.readers': 'Readers', 'nav.admin': 'Administration',
-  'admin.title': 'Administration', 'admin.intro': 'Administrators only.',
+  'admin.title': 'Administration', 'admin.intro': 'Administrators only.', 'admin.manageReads': 'Reads',
+  'reads.adminNote': 'Administrator mode: you are editing {name}’s reads. Changes are visible to {name} and in their statistics.',
   'admin.users': 'Users', 'admin.books': 'Catalog books', 'admin.badge': 'Admin',
   'admin.reads.one': '{n} read', 'admin.reads.other': '{n} reads', 'admin.addedBy': 'added by {name}',
   'admin.searchBooks': 'Search for a book', 'admin.done': 'Done.',
@@ -206,6 +209,7 @@ const en = {
 
   'delete.title': 'Delete this read?',
   'delete.body': 'Your reading of "{title}" will be removed. The book stays in the catalog.',
+  'delete.bodyAdmin': 'This reading of "{title}" will be permanently removed for its reader. The book stays in the catalog.',
   'delete.confirm': 'Delete this read', 'delete.done': 'Read deleted.',
 
   'readers.title': 'Readers', 'readers.intro': 'Everyone can see what the others have read.',
