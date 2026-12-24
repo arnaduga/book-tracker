@@ -2,6 +2,7 @@ import { h, icon, toast } from './dom.js';
 import { t, setLanguage, hasKey } from './i18n.js';
 import { settingsView } from './views/settings.js';
 import { statsView, readerStatsView } from './views/stats.js';
+import { adminView } from './views/admin.js';
 import { applyTheme, isDark, onThemeChange } from './theme.js';
 import { get, post, put, ApiError } from './api.js';
 import { myReadsView, readersView, readerView } from './views/reads.js';
@@ -19,6 +20,7 @@ const ROUTES = [
   [/^#\/stats$/, () => statsView(ctx(), state.me.id, state.me.name)],
   [/^#\/readers\/(\d+)\/stats$/, (m) => readerStatsView(ctx(), Number(m[1]))],
   [/^#\/settings$/, () => settingsView(ctx())],
+  [/^#\/admin$/, () => adminView(ctx())],
   [/^#\/readers$/, () => readersView(ctx())],
   [/^#\/readers\/(\d+)$/, (m) => readerView(ctx(), Number(m[1]))],
 ];
@@ -28,6 +30,7 @@ const NAV = [
   { href: '#/add', label: 'nav.add', icon: 'plus', match: /^#\/(add|book\/new)/ },
   { href: '#/stats', label: 'nav.stats', icon: 'chart', match: /^#\/stats/ },
   { href: '#/readers', label: 'nav.readers', icon: 'users', match: /^#\/readers/ },
+  { href: '#/admin', label: 'nav.admin', icon: 'shield', match: /^#\/admin/, admin: true },
   { href: '#/settings', label: 'nav.settings', icon: 'settings', match: /^#\/settings/ },
 ];
 
@@ -86,7 +89,7 @@ function themeButton() {
 
 function navList() {
   const ul = h('ul', { class: 'cb-nav' });
-  const links = NAV.map((n) => {
+  const links = NAV.filter((n) => !n.admin || state.me.is_admin).map((n) => {
     const a = h('a', { class: 'cb-nav__item', href: n.href }, icon(n.icon), t(n.label));
     ul.append(h('li', {}, a));
     return { a, n };

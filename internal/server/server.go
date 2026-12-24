@@ -72,6 +72,11 @@ func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
 	mux.HandleFunc("GET /api/me", s.requireUser(s.handleMe))
 	mux.HandleFunc("PUT /api/me", s.requireUser(s.handleUpdateMe))
 	mux.HandleFunc("GET /api/users", s.requireUser(s.handleListUsers))
+	mux.HandleFunc("GET /api/admin/users", s.requireAdmin(s.handleAdminUsers))
+	mux.HandleFunc("DELETE /api/admin/users/{id}", s.requireAdmin(s.handleAdminDeleteUser))
+	mux.HandleFunc("GET /api/admin/books", s.requireAdmin(s.handleAdminBooks))
+	mux.HandleFunc("DELETE /api/admin/books/{id}", s.requireAdmin(s.handleAdminDeleteBook))
+	mux.HandleFunc("POST /api/admin/books/{id}/merge", s.requireAdmin(s.handleAdminMergeBook))
 	mux.HandleFunc("GET /api/books", s.requireUser(s.handleSearchBooks))
 	mux.HandleFunc("POST /api/books", s.requireUser(s.handleCreateBook))
 	mux.HandleFunc("PUT /api/books/{id}/cover", s.requireUser(s.handleUploadCover))
@@ -179,6 +184,10 @@ func (s *Server) handleDevLogin(w http.ResponseWriter, r *http.Request) {
 		name = "dev"
 	}
 	u, err := s.store.UpsertUser("dev:"+name, name, "")
+	if err == nil {
+		// Dev convenience: the dev user named "admin" is an administrator.
+		err = s.store.SetUserAdmin(u.ID, name == "admin")
+	}
 	if err == nil {
 		err = s.startSession(w, u)
 	}

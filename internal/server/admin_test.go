@@ -1,0 +1,107 @@
+package server
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+func TestAdminEndpointsRequireAdmin(t *testing.T) {
+	h := newTestServer(t, true)
+	bob := login(t, h, "bob")
+	for _, c := range [][2]string{
+		{"GET", "/api/admin/users"}, {"DELETE", "/api/admin/users/1"}, {"GET", "/api/admin/books"},
+		{"DELETE", "/api/admin/books/1"}, {"POST", "/api/admin/books/1/merge"},
+	} {
+		if rec := call(h, bob, c[0], c[1], `{"into":2}`); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), `"forbidden"`) {
+			t.Errorf("%s %s as a regular user: %d %s", c[0], c[1], rec.Code, rec.Body.String())
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(c[0], c[1], nil))
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s %s without a session: %d", c[0], c[1], rec.Code)
+		}
+	}
+	// The flag is exposed to the front end so it can show the menu.
+	if rec := call(h, bob, "GET", "/api/me", ""); !strings.Contains(rec.Body.String(), `"is_admin":false`) {
+		t.Errorf("me: %s", rec.Body.String())
+	}
+}
+
+func TestAdminUsersBooksMergeDelete(t *testing.T) {
+	h := newTestServer(t, true)
+	admin, bob := login(t, h, "admin"), login(t, h, "bob")
+	if rec := call(h, admin, "GET", "/api/me", ""); !strings.Contains(rec.Body.String(), `"is_admin":true`) {
+		t.Fatalf("dev user admin should be admin: %s", rec.Body.String())
+	}
+
+	id := func(rec *httptest.ResponseRecorder) int {
+		var v struct{ ID int }
+		json.Unmarshal(rec.Body.Bytes(), &v)
+		return v.ID
+	}
+	dup := id(call(h, bob, "POST", "/api/books", `{"title":"Dune (dup)","authors":["Frank Herbert"]}`))
+	keep := id(call(h, bob, "POST", "/api/books", `{"title":"Dune","authors":["Frank Herbert"],"pages":600}`))
+	empty := id(call(h, bob, "POST", "/api/books", `{"title":"Nobody reads me","authors":["X"]}`))
+	call(h, bob, "POST", "/api/reads", `{"book_id":`+itoa(dup)+`,"started_on":"2026-01-01","finished_on":"2026-01-10"}`)
+
+	rec := call(h, admin, "GET", "/api/admin/books?q=dune", "")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"reads":1`) || !strings.Contains(rec.Body.String(), `"added_by":"bob"`) {
+		t.Fatalf("admin books: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := call(h, admin, "DELETE", "/api/admin/books/"+itoa(dup), ""); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "book_in_use") {
+		t.Fatalf("delete a read book: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := call(h, admin, "POST", "/api/admin/books/"+itoa(dup)+"/merge", `{"into":`+itoa(dup)+`}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("merge into itself: %d", rec.Code)
+	}
+	if rec := call(h, admin, "POST", "/api/admin/books/"+itoa(dup)+"/merge", `{"into":99999}`); rec.Code != http.StatusNotFound {
+		t.Fatalf("merge into unknown: %d", rec.Code)
+	}
+	if rec := call(h, admin, "POST", "/api/admin/books/"+itoa(dup)+"/merge", `{"into":`+itoa(keep)+`}`); rec.Code != http.StatusNoContent {
+		t.Fatalf("merge: %d %s", rec.Code, rec.Body.String())
+	}
+	// Bob's read now points at the kept book, and the duplicate is gone.
+	if rec := call(h, bob, "GET", "/api/reads", ""); !strings.Contains(rec.Body.String(), `"title":"Dune"`) || strings.Contains(rec.Body.String(), "dup") {
+		t.Fatalf("reads after merge: %s", rec.Body.String())
+	}
+	if rec := call(h, bob, "GET", "/api/books/"+itoa(dup), ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("duplicate should be gone: %d", rec.Code)
+	}
+	if rec := call(h, admin, "DELETE", "/api/admin/books/"+itoa(empty), ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("delete unused book: %d", rec.Code)
+	}
+
+	// Users: listed with read counts; an admin cannot delete themself; deleting bob removes his reads.
+	rec = call(h, admin, "GET", "/api/admin/users", "")
+	if !strings.Contains(rec.Body.String(), `"name":"bob"`) || !strings.Contains(rec.Body.String(), `"reads":1`) {
+		t.Fatalf("admin users: %s", rec.Body.String())
+	}
+	var users []struct {
+		ID   int
+		Name string
+	}
+	json.Unmarshal(rec.Body.Bytes(), &users)
+	var adminID, bobID int
+	for _, u := range users {
+		if u.Name == "admin" {
+			adminID = u.ID
+		} else if u.Name == "bob" {
+			bobID = u.ID
+		}
+	}
+	if rec := call(h, admin, "DELETE", "/api/admin/users/"+itoa(adminID), ""); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "cannot_delete_self") {
+		t.Fatalf("delete self: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := call(h, admin, "DELETE", "/api/admin/users/"+itoa(bobID), ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("delete user: %d", rec.Code)
+	}
+	if rec := call(h, bob, "GET", "/api/me", ""); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("deleted user's session should be gone: %d", rec.Code)
+	}
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }

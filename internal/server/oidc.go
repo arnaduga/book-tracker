@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -24,6 +25,7 @@ type OIDCConfig struct {
 	Issuer       string // e.g. https://id.example.org
 	ClientID     string
 	ClientSecret string // empty for a public client (PKCE only)
+	AdminGroup   string // members of this group ("groups" claim) are administrators; empty: nobody
 	PublicURL    string // public base URL of this app; the redirect URI is PublicURL + /auth/callback
 }
 
@@ -65,7 +67,7 @@ func (c *oidcClient) get(ctx context.Context) (*oauth2.Config, *oidc.IDTokenVeri
 		ClientSecret: c.cfg.ClientSecret,
 		Endpoint:     ep,
 		RedirectURL:  strings.TrimRight(c.cfg.PublicURL, "/") + "/auth/callback",
-		Scopes:       []string{oidc.ScopeOpenID, "profile", "email"},
+		Scopes:       []string{oidc.ScopeOpenID, "profile", "email", "groups"},
 	}
 	c.verifier = provider.Verifier(&oidc.Config{ClientID: c.cfg.ClientID, SupportedSigningAlgs: []string{"RS256", "PS256", "ES256", "ES384"}})
 	return c.oauth, c.verifier, nil
@@ -160,11 +162,12 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var claims struct {
-		DisplayName       string `json:"display_name"`
-		Name              string `json:"name"`
-		PreferredUsername string `json:"preferred_username"`
-		GivenName         string `json:"given_name"`
-		Email             string `json:"email"`
+		DisplayName       string   `json:"display_name"`
+		Name              string   `json:"name"`
+		PreferredUsername string   `json:"preferred_username"`
+		GivenName         string   `json:"given_name"`
+		Email             string   `json:"email"`
+		Groups            []string `json:"groups"`
 	}
 	if err := idToken.Claims(&claims); err != nil {
 		log.Printf("login: claims: %v", err)
@@ -172,6 +175,10 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, err := s.store.UpsertUser(idToken.Subject, displayName(claims.DisplayName, claims.Name, claims.PreferredUsername, claims.GivenName, claims.Email), claims.Email)
+	if err == nil {
+		// The role follows the provider's groups at every sign-in (demoted there = demoted here).
+		err = s.store.SetUserAdmin(user.ID, s.oidc.cfg.AdminGroup != "" && slices.Contains(claims.Groups, s.oidc.cfg.AdminGroup))
+	}
 	if err == nil {
 		err = s.startSession(w, user)
 	}

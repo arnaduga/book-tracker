@@ -19,6 +19,8 @@ type User struct {
 	Language string `json:"language"`
 	// Theme is the user's theme override ("light" or "dark"); empty means follow the system.
 	Theme string `json:"theme"`
+	// IsAdmin is set from the identity provider's groups at each sign-in.
+	IsAdmin bool `json:"is_admin"`
 }
 
 // UpsertUser creates the user on first login and refreshes name/email afterwards.
@@ -32,7 +34,7 @@ func (s *Store) UpsertUser(sub, name, email string) (User, error) {
 	}
 	var u User
 	var em, lang, theme sql.NullString
-	err = s.DB.QueryRow(`SELECT id, name, email, language, theme FROM users WHERE oidc_sub = ?`, sub).Scan(&u.ID, &u.Name, &em, &lang, &theme)
+	err = s.DB.QueryRow(`SELECT id, name, email, language, theme, is_admin FROM users WHERE oidc_sub = ?`, sub).Scan(&u.ID, &u.Name, &em, &lang, &theme, &u.IsAdmin)
 	u.Email, u.Language, u.Theme = em.String, lang.String, theme.String
 	return u, err
 }
@@ -61,9 +63,9 @@ func (s *Store) UserBySession(token string) (User, error) {
 	var u User
 	var em, lang, theme sql.NullString
 	err := s.DB.QueryRow(`
-		SELECT u.id, u.name, u.email, u.language, u.theme FROM sessions s JOIN users u ON u.id = s.user_id
+		SELECT u.id, u.name, u.email, u.language, u.theme, u.is_admin FROM sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = ? AND s.expires_at > ?`,
-		hashToken(token), time.Now().UTC().Format(time.RFC3339)).Scan(&u.ID, &u.Name, &em, &lang, &theme)
+		hashToken(token), time.Now().UTC().Format(time.RFC3339)).Scan(&u.ID, &u.Name, &em, &lang, &theme, &u.IsAdmin)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNoSession
 	}

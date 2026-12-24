@@ -42,6 +42,10 @@ func fail(w http.ResponseWriter, err error) {
 		writeJSON(w, ae.Status, map[string]string{"code": ae.Code, "error": ae.Msg})
 	case errors.Is(err, store.ErrNotFound):
 		writeJSON(w, http.StatusNotFound, map[string]string{"code": "not_found", "error": "Not found."})
+	case errors.Is(err, store.ErrBookInUse):
+		writeJSON(w, http.StatusConflict, map[string]string{"code": "book_in_use", "error": "This book has reads. Merge it into another book instead."})
+	case errors.Is(err, store.ErrSameBook):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"code": "same_book", "error": "Choose a different book."})
 	case errors.Is(err, store.ErrDuplicateISBN):
 		writeJSON(w, http.StatusConflict, map[string]string{"code": "duplicate_isbn", "error": "A book with this ISBN already exists in the catalog."})
 	default:

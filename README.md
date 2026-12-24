@@ -91,6 +91,12 @@ OIDC client with the callback URL `https://<your-app-url>/auth/callback`, then s
 | `BT_OIDC_CLIENT_ID` | client id |
 | `BT_OIDC_CLIENT_SECRET` | client secret (omit for a public client) |
 | `BT_PUBLIC_URL` | public URL of this app; if `https://`, cookies are `Secure` |
+| `BT_ADMIN_GROUP` | name of the pocket-id group whose members are administrators (e.g. `books-tracker-admin`); empty: nobody |
+
+**Administrators.** The app asks for the `groups` scope; a user whose `groups` claim contains `BT_ADMIN_GROUP` is an
+administrator and gets an *Administration* page (users, catalog: delete, merge duplicates). The role is re-read at every
+sign-in, so removing someone from the group takes effect at their next login. The check is also made on the server for
+every `/api/admin/*` call. With the dev login, the user named `admin` is an administrator.
 
 Users are matched on the OIDC `sub` claim; the display name comes from `display_name` (pocket-id "Display name"), `name`, `preferred_username` or the email.
 `BT_DEV_LOGIN=1` can stay on locally next to OIDC (the page then offers both); never set it in production.

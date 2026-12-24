@@ -33,6 +33,13 @@ In the client's settings, look at **Allowed user groups**:
 - Or create a group (for example `readers`) under **User Groups**, add the people who may use the app, and select
   that group on the client. Everyone else is refused by pocket-id, and Book tracker shows "Sign-in was denied".
 
+### Administrator group
+
+Create a second group for administrators (this project uses `books-tracker-admin`) and add the admins to it **and** to
+the users group. Select both groups as allowed groups on the client. Set `BT_ADMIN_GROUP=books-tracker-admin`
+(`.env`, or the ConfigMap in the cluster). Use the group's *name*, not its display label; it is case-sensitive.
+The app requests the `groups` scope itself; the role is refreshed at each sign-in.
+
 Book tracker creates a reader automatically the first time someone signs in. The display name is taken from the
 `name` claim, then `preferred_username`, then the email.
 

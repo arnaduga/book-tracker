@@ -86,7 +86,7 @@ func newOIDCServer(t *testing.T, idp *fakeIdP) http.Handler {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	return New(st, Config{OIDC: &OIDCConfig{Issuer: idp.srv.URL, ClientID: idp.clientID, PublicURL: "https://books.example.org"}},
+	return New(st, Config{OIDC: &OIDCConfig{Issuer: idp.srv.URL, ClientID: idp.clientID, PublicURL: "https://books.example.org", AdminGroup: "books-tracker-admin"}},
 		fstest.MapFS{"index.html": {Data: []byte("hi")}})
 }
 
@@ -243,5 +243,37 @@ func TestConfigReportsOIDC(t *testing.T) {
 	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/config", nil))
 	if !strings.Contains(rec.Body.String(), `"oidc":true`) {
 		t.Fatalf("config: %s", rec.Body.String())
+	}
+}
+
+func TestOIDCAdminRoleFollowsGroups(t *testing.T) {
+	idp := newFakeIdP(t, "book-tracker")
+	h := newOIDCServer(t, idp)
+	isAdmin := func() bool {
+		c, state := startLogin(t, h, idp)
+		sc := sessionCookie(callback(h, c, "code=abc&state="+state))
+		if sc == nil {
+			t.Fatal("no session")
+		}
+		req := httptest.NewRequest("GET", "/api/me", nil)
+		req.AddCookie(sc)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return strings.Contains(rec.Body.String(), `"is_admin":true`)
+	}
+	if isAdmin() {
+		t.Fatal("no groups: must not be admin")
+	}
+	idp.claims["groups"] = []string{"books-tracker-users"}
+	if isAdmin() {
+		t.Fatal("users group only: must not be admin")
+	}
+	idp.claims["groups"] = []string{"books-tracker-users", "books-tracker-admin"}
+	if !isAdmin() {
+		t.Fatal("admin group: must be admin")
+	}
+	idp.claims["groups"] = []string{"books-tracker-users"}
+	if isAdmin() {
+		t.Fatal("removed from the admin group: the role must be withdrawn at the next sign-in")
 	}
 }

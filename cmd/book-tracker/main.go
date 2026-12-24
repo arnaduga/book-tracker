@@ -107,6 +107,7 @@ func oidcFromEnv() *server.OIDCConfig {
 		Issuer:       strings.TrimRight(env("BT_OIDC_ISSUER", ""), "/"),
 		ClientID:     env("BT_OIDC_CLIENT_ID", ""),
 		ClientSecret: env("BT_OIDC_CLIENT_SECRET", ""),
+		AdminGroup:   env("BT_ADMIN_GROUP", ""),
 		PublicURL:    env("BT_PUBLIC_URL", ""),
 	}
 	if c.Issuer == "" && c.ClientID == "" && c.ClientSecret == "" {
@@ -115,6 +116,6 @@ func oidcFromEnv() *server.OIDCConfig {
 	if c.Issuer == "" || c.ClientID == "" || c.PublicURL == "" {
 		log.Fatal("OIDC needs BT_OIDC_ISSUER, BT_OIDC_CLIENT_ID and BT_PUBLIC_URL (BT_OIDC_CLIENT_SECRET is optional for a public client)")
 	}
-	log.Printf("OIDC sign-in enabled (issuer %s, redirect %s/auth/callback)", c.Issuer, strings.TrimRight(c.PublicURL, "/"))
+	log.Printf("OIDC sign-in enabled (issuer %s, redirect %s/auth/callback, admin group %q)", c.Issuer, strings.TrimRight(c.PublicURL, "/"), c.AdminGroup)
 	return &c
 }
