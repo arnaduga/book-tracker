@@ -34,5 +34,6 @@ Nothing is released yet. This section becomes `## [0.1.0] - <date>` at the first
 - The dev login cannot be enabled together with an https public URL.
 - Per-user rate limits on ISBN lookups, cover uploads and book edits.
 - Replaced or removed covers are deleted from disk; data directory and cover files are no longer world-readable.
+- Kubernetes manifest: image pinned by version instead of `latest`, and a NetworkPolicy limiting traffic.
 - Length limits on all book text fields; an unknown reader ID looks the same as a private reader.
 - Cover downloads are limited to allowed hosts, over https, with size and type checks.

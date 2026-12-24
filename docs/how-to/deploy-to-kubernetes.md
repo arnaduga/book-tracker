@@ -21,17 +21,21 @@ pocket-id, HTTPS through your ingress.
 1. **Build and push the image.**
 
    ```sh
-   docker build -t <registry>/book-tracker:latest .
-   docker push <registry>/book-tracker:latest
+   docker build -t <registry>/book-tracker:$(cat VERSION) .
+   docker push <registry>/book-tracker:$(cat VERSION)
    ```
 
 2. **Fill in the manifest** `deploy/k8s/book-tracker.yaml`:
 
    | Placeholder | Value |
    | --- | --- |
-   | `CHANGE_ME_REGISTRY/book-tracker:latest` | the image you pushed |
+   | `CHANGE_ME_REGISTRY` and `CHANGE_ME_VERSION` (image) | the registry and the version you pushed; pin the digest (`:0.1.0@sha256:...`) if you can, never `latest` |
    | `BT_PUBLIC_URL` | the final HTTPS address, for example `https://books.example.org` |
    | `BT_OIDC_CLIENT_ID` | the pocket-id client id |
+
+   The manifest also ships a `NetworkPolicy`: the pod may only resolve DNS and reach HTTPS addresses outside your LAN.
+   If pocket-id lives on a private address, uncomment the extra egress rule for it, otherwise sign-in fails. Narrow the
+   ingress rule to your ingress controller's namespace.
 
    `BT_OIDC_ISSUER` and `BT_ADMIN_GROUP` are already set for this installation; change them if yours differ.
 
