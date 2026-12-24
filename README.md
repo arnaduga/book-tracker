@@ -3,6 +3,8 @@
 Web app to log the books you have read and compare reading stats with other users.
 Go backend (SQLite, no CGO), vanilla HTML/CSS/JS frontend, "Crème brutaliste" design system.
 
+Specifications (functional, UI, technical, decision log, status): [docs/specs/](docs/specs/README.md).
+
 ## Run locally
 
 ```sh

@@ -1,0 +1,18 @@
+# Book tracker: specifications
+
+These files are the source of truth for what the application does and why. They were written from the product
+discussions with the owner and must be updated together with the code.
+
+| File | Content |
+| --- | --- |
+| [01-functional.md](01-functional.md) | What the app does: users, features, rules, non-goals |
+| [02-ui.md](02-ui.md) | Navigation, pages, interaction rules, design system constraints |
+| [03-technical.md](03-technical.md) | Stack, data model, API, authentication, configuration, deployment |
+| [04-decisions.md](04-decisions.md) | Dated decision log (including what was decided *against*) |
+| [05-status.md](05-status.md) | What is done, what was verified how, what is open |
+
+Other documents: [`../pocket-id-setup.md`](../pocket-id-setup.md) (identity provider client),
+[`../local-https.md`](../local-https.md) (HTTPS for local phone tests), [`../../README.md`](../../README.md) (run, test, deploy).
+
+Conventions: documentation, code comments and prompts are written in English; the user interface is translated
+(French and English only). Dates are ISO 8601.
