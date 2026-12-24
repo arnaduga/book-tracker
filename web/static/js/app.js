@@ -27,11 +27,12 @@ const ROUTES = [
 
 const NAV = [
   { href: '#/', label: 'nav.myReads', icon: 'book', match: /^#?\/?$/ },
-  { href: '#/library', label: 'nav.catalog', icon: 'search', match: /^#\/(library|add|book\/)/ },
   { href: '#/stats', label: 'nav.stats', icon: 'chart', match: /^#\/stats/ },
+  { href: '#/library', label: 'nav.catalog', icon: 'search', match: /^#\/(library|add|book\/)/ },
   { href: '#/readers', label: 'nav.readers', icon: 'users', match: /^#\/readers/ },
-  { href: '#/admin', label: 'nav.admin', icon: 'shield', match: /^#\/admin/, admin: true },
   { href: '#/settings', label: 'nav.settings', icon: 'settings', match: /^#\/settings/ },
+  // Administrators only, set apart from the everyday entries.
+  { href: '#/admin', label: 'nav.admin', icon: 'shield', match: /^#\/admin/, admin: true, apart: true },
 ];
 
 let main;
@@ -91,7 +92,7 @@ function navList() {
   const ul = h('ul', { class: 'cb-nav' });
   const links = NAV.filter((n) => !n.admin || state.me.is_admin).map((n) => {
     const a = h('a', { class: 'cb-nav__item', href: n.href }, icon(n.icon), t(n.label));
-    ul.append(h('li', {}, a));
+    ul.append(h('li', { class: n.apart ? 'cb-nav__apart' : '' }, a));
     return { a, n };
   });
   navs.push(links);

@@ -140,3 +140,6 @@ dialog.scan .small { margin-top: var(--space-3) !important; }
 @keyframes busy-write { 0% { transform: scaleX(0); } 45%, 80% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
 @keyframes busy-bob { 50% { transform: translate(1px, 1px); } }
 @media (prefers-reduced-motion: reduce) { .busy-book__line, .busy-book__cover { animation: none; } }
+
+/* Administration entry: extra room (and a hairline) above it */
+.cb-nav__apart { margin-top: var(--space-6); padding-top: var(--space-3); border-top: 1px solid var(--hairline); }
