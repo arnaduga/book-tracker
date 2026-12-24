@@ -227,7 +227,7 @@ export async function bookFormView(ctx, id) {
     field(t('book.description'), f.description),
     error,
     h('div', { class: 'form-actions' },
-      h('a', { class: 'cb-btn cb-btn--ghost', href: editing ? `#/book/${id}` : '#/add' }, t('common.cancel')), save));
+      h('a', { class: 'cb-btn cb-btn--ghost', href: editing ? `#/book/${id}` : '#/library' }, t('common.cancel')), save));
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -317,7 +317,7 @@ export async function bookSheetView(ctx, id) {
   ].filter(([, v]) => v != null && v !== '');
 
   ctx.main.replaceChildren(
-    h('div', { class: 'page-head' }, h('a', { class: 'cb-link small', href: '#/add' }, t('nav.add'))),
+    h('div', { class: 'page-head' }, h('a', { class: 'cb-link small', href: '#/library' }, t('nav.catalog'))),
     h('article', { class: 'cb-card' },
       h('div', { class: 'sheet' },
         coverEl(b, true),

@@ -13,7 +13,7 @@ const state = { me: null };
 
 const ROUTES = [
   [/^#?\/?$/, () => myReadsView(ctx())],
-  [/^#\/add$/, () => addBookView(ctx())],
+  [/^#\/(library|add)$/, () => addBookView(ctx())], // #/add: old address, kept so bookmarks and the installed app still work
   [/^#\/book\/new$/, () => bookFormView(ctx(), null)],
   [/^#\/book\/(\d+)$/, (m) => bookSheetView(ctx(), Number(m[1]))],
   [/^#\/book\/(\d+)\/edit$/, (m) => bookFormView(ctx(), Number(m[1]))],
@@ -27,7 +27,7 @@ const ROUTES = [
 
 const NAV = [
   { href: '#/', label: 'nav.myReads', icon: 'book', match: /^#?\/?$/ },
-  { href: '#/add', label: 'nav.add', icon: 'plus', match: /^#\/(add|book\/new)/ },
+  { href: '#/library', label: 'nav.catalog', icon: 'search', match: /^#\/(library|add|book\/)/ },
   { href: '#/stats', label: 'nav.stats', icon: 'chart', match: /^#\/stats/ },
   { href: '#/readers', label: 'nav.readers', icon: 'users', match: /^#\/readers/ },
   { href: '#/admin', label: 'nav.admin', icon: 'shield', match: /^#\/admin/, admin: true },

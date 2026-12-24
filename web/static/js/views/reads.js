@@ -135,7 +135,7 @@ function readsCard(reads, mine, reload, admin = false) {
       ? h('div', { class: 'cb-empty' },
           h('p', { class: 'cb-empty__title' }, t('reads.emptyTitle')),
           h('p', {}, t('reads.emptyText')),
-          h('a', { class: 'cb-btn cb-btn--primary', href: '#/add' }, icon('plus'), t('nav.add')))
+          h('a', { class: 'cb-btn cb-btn--primary', href: '#/library' }, icon('plus'), t('nav.add')))
       : h('div', { class: 'cb-empty' }, h('p', { class: 'cb-empty__title' }, t('reads.emptyTitle')));
   }
   const reading = reads.filter((r) => !r.finished_on);

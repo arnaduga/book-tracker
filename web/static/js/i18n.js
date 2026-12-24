@@ -4,8 +4,8 @@ const fr = {
   'app.name.a': 'Book ', 'app.name.b': 'tracker',
   'title.suffix': 'Book tracker',
 
-  'nav.main': 'Navigation principale', 'nav.library': 'Bibliothèque', 'nav.myReads': 'Mes lectures',
-  'nav.add': 'Ajouter un livre', 'nav.readers': 'Lecteurs', 'nav.admin': 'Administration',
+  'nav.main': 'Navigation principale', 'nav.library': 'Menu', 'nav.myReads': 'Mes lectures',
+  'nav.add': 'Ajouter un livre', 'nav.catalog': 'Bibliothèque', 'nav.readers': 'Lecteurs', 'nav.admin': 'Administration',
   'admin.title': 'Administration', 'admin.intro': 'Réservé aux administrateurs.', 'admin.manageReads': 'Lectures',
   'admin.private': 'Privé',
   'settings.privacy': 'Confidentialité', 'settings.shareLabel': 'Partager mes lectures avec les autres lecteurs',
@@ -67,7 +67,7 @@ const fr = {
   'readers.title': 'Lecteurs', 'readers.intro': 'Les lecteurs qui partagent leurs lectures peuvent être consultés par les autres.',
   'readers.reader': 'Lecteur', 'readers.you': '(toi)', 'readers.notFound': 'Ce lecteur n’existe pas.',
 
-  'add.title': 'Ajouter un livre', 'add.search': 'Chercher dans le catalogue',
+  'add.title': 'Bibliothèque', 'add.search': 'Chercher dans le catalogue',
   'add.placeholder': 'Titre, auteur, série ou ISBN',
   'add.noMatch': 'Aucun livre ne correspond à ta recherche', 'add.catalogEmpty': 'Le catalogue est vide',
   'add.createOnce': 'Crée le livre une fois, et tous les lecteurs pourront le retrouver.',
@@ -161,8 +161,8 @@ const en = {
   'app.name.a': 'Book ', 'app.name.b': 'tracker',
   'title.suffix': 'Book tracker',
 
-  'nav.main': 'Main navigation', 'nav.library': 'Library', 'nav.myReads': 'My reads',
-  'nav.add': 'Add a book', 'nav.readers': 'Readers', 'nav.admin': 'Administration',
+  'nav.main': 'Main navigation', 'nav.library': 'Menu', 'nav.myReads': 'My reads',
+  'nav.add': 'Add a book', 'nav.catalog': 'Library', 'nav.readers': 'Readers', 'nav.admin': 'Administration',
   'admin.title': 'Administration', 'admin.intro': 'Administrators only.', 'admin.manageReads': 'Reads',
   'admin.private': 'Private',
   'settings.privacy': 'Privacy', 'settings.shareLabel': 'Share my reads with other readers',
@@ -224,7 +224,7 @@ const en = {
   'readers.title': 'Readers', 'readers.intro': 'Readers who share their reads can be viewed by the others.',
   'readers.reader': 'Reader', 'readers.you': '(you)', 'readers.notFound': 'This reader does not exist.',
 
-  'add.title': 'Add a book', 'add.search': 'Search the catalog',
+  'add.title': 'Library', 'add.search': 'Search the catalog',
   'add.placeholder': 'Title, author, series or ISBN',
   'add.noMatch': 'No book matches your search', 'add.catalogEmpty': 'The catalog is empty',
   'add.createOnce': 'Create the book once, and every reader can then find it.',

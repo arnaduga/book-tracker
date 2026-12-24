@@ -55,7 +55,7 @@ export async function statsView(ctx, userId, name) {
       body.replaceChildren(h('div', { class: 'cb-empty' },
         h('p', { class: 'cb-empty__title' }, t('stats.emptyTitle')),
         h('p', {}, mine ? t('stats.emptyMine') : t('stats.emptyOther')),
-        mine && h('a', { class: 'cb-btn cb-btn--primary', href: '#/add' }, icon('plus'), t('nav.add'))));
+        mine && h('a', { class: 'cb-btn cb-btn--primary', href: '#/library' }, icon('plus'), t('nav.add'))));
       return;
     }
     const sum = summarize(rs);
