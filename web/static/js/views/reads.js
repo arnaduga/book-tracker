@@ -157,6 +157,12 @@ function head(title, eyebrow, meta) {
     meta);
 }
 
+// Translations are plain strings: put a marker where the name goes, then swap each marker for a <strong>.
+const NAME_MARK = '\u0001';
+function boldName(text, name) {
+  return text.split(NAME_MARK).flatMap((part, i) => (i === 0 ? [part] : [h('strong', {}, name), part]));
+}
+
 async function renderReads(ctx, userId, mine, name) {
   const reload = () => renderReads(ctx, userId, mine, name);
   const admin = !mine && !!ctx.me.is_admin;
@@ -172,7 +178,7 @@ async function renderReads(ctx, userId, mine, name) {
       h('a', { class: 'cb-btn cb-btn--secondary', href: mine ? '#/stats' : `#/readers/${userId}/stats` }, icon('chart'), t('nav.stats')))),
     admin && h('aside', { class: 'cb-callout' },
       h('span', { class: 'cb-callout__icon' }, icon('shield')),
-      h('div', {}, h('div', { class: 'cb-callout__label' }, t('admin.title')), h('p', {}, t('reads.adminNote', { name })))),
+      h('div', {}, h('div', { class: 'cb-callout__label' }, t('admin.title')), h('p', {}, boldName(t('reads.adminNote', { name: NAME_MARK }), name)))),
     readsCard(reads, mine, reload, admin));
 }
 
