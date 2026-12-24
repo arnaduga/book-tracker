@@ -72,3 +72,20 @@ func TestDevLoginDisabledByDefault(t *testing.T) {
 		t.Fatal("dev login must be off unless enabled")
 	}
 }
+
+func TestPWAFilesAreServedPublicly(t *testing.T) {
+	st, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	web := fstest.MapFS{"index.html": {Data: []byte("hi")}, "manifest.webmanifest": {Data: []byte("{}")}, "sw.js": {Data: []byte("//")}}
+	h := New(st, Config{}, web)
+	for path, wantType := range map[string]string{"/manifest.webmanifest": "application/manifest+json", "/sw.js": "text/javascript"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), wantType) || rec.Header().Get("Cache-Control") != "no-cache" {
+			t.Errorf("%s: %d %q %q", path, rec.Code, rec.Header().Get("Content-Type"), rec.Header().Get("Cache-Control"))
+		}
+	}
+}
