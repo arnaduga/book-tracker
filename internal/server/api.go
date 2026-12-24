@@ -86,7 +86,8 @@ func validateBook(b *store.Book) error {
 	if b.Title == "" {
 		return badRequest("title_required", "The title is required.")
 	}
-	if len(b.Title) > 300 || len(b.Description) > 10000 {
+	if len(b.Title) > 300 || len(b.Description) > 10000 || len(b.Subtitle) > 300 || len(b.Series) > 200 ||
+		len(b.Publisher) > 200 || len(b.PublishedDate) > 10 {
 		return badRequest("text_too_long", "The title or description is too long.")
 	}
 	if strings.TrimSpace(b.ISBN13) != "" {
@@ -113,6 +114,11 @@ func validateBook(b *store.Book) error {
 	b.Language = cleanLang(b.Language)
 	if len(b.Authors) > 20 {
 		return badRequest("too_many_authors", "Too many authors.")
+	}
+	for _, a := range b.Authors {
+		if len(a) > 200 {
+			return badRequest("text_too_long", "The title or description is too long.")
+		}
 	}
 	return nil
 }
@@ -199,11 +205,20 @@ func (s *Server) handleUpdateBook(w http.ResponseWriter, r *http.Request, _ stor
 		fail(w, err)
 		return
 	}
-	s.attachCover(r, &b, in.CoverURL) // an empty result keeps the current cover
-	updated, err := s.store.UpdateBook(id, b)
+	old, err := s.store.GetBook(id)
 	if err != nil {
 		fail(w, err)
 		return
+	}
+	s.attachCover(r, &b, in.CoverURL) // an empty result keeps the current cover
+	updated, err := s.store.UpdateBook(id, b)
+	if err != nil {
+		s.removeCoverIfUnused(b.CoverFile)
+		fail(w, err)
+		return
+	}
+	if updated.CoverFile != old.CoverFile {
+		s.removeCoverIfUnused(old.CoverFile)
 	}
 	writeJSON(w, http.StatusOK, updated)
 }
@@ -228,6 +243,9 @@ func (s *Server) handleListReads(w http.ResponseWriter, r *http.Request, u store
 			return
 		}
 		shared, err := s.store.ReadsShared(id)
+		if errors.Is(err, store.ErrNotFound) && !u.IsAdmin {
+			err = nil // same answer as for a private reader: user IDs cannot be probed
+		}
 		if err != nil {
 			fail(w, err)
 			return
@@ -413,6 +431,7 @@ func (s *Server) handleUploadCover(w http.ResponseWriter, r *http.Request, _ sto
 		fail(w, apiError{http.StatusRequestEntityTooLarge, "cover_too_large", "The image is too large (5 MB maximum)."})
 		return
 	}
+	old, _ := s.store.GetBook(id) // unknown book: SetCover reports it below
 	name, err := s.covers.Save(data)
 	switch {
 	case errors.Is(err, ErrCoverTooLarge):
@@ -424,8 +443,12 @@ func (s *Server) handleUploadCover(w http.ResponseWriter, r *http.Request, _ sto
 		err = s.store.SetCover(id, name)
 	}
 	if err != nil {
+		s.removeCoverIfUnused(name)
 		fail(w, err)
 		return
+	}
+	if old.CoverFile != name {
+		s.removeCoverIfUnused(old.CoverFile)
 	}
 	b, err := s.store.GetBook(id)
 	if err != nil {
@@ -437,6 +460,10 @@ func (s *Server) handleUploadCover(w http.ResponseWriter, r *http.Request, _ sto
 
 func (s *Server) handleDeleteCover(w http.ResponseWriter, r *http.Request, _ store.User) {
 	id, err := pathID(r)
+	var old store.Book
+	if err == nil {
+		old, err = s.store.GetBook(id)
+	}
 	if err == nil {
 		err = s.store.SetCover(id, "")
 	}
@@ -444,5 +471,6 @@ func (s *Server) handleDeleteCover(w http.ResponseWriter, r *http.Request, _ sto
 		fail(w, err)
 		return
 	}
+	s.removeCoverIfUnused(old.CoverFile)
 	w.WriteHeader(http.StatusNoContent)
 }

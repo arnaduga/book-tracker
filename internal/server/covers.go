@@ -130,7 +130,7 @@ func (cs *CoverStore) Save(data []byte) (string, error) {
 	if err := tmp.Close(); err != nil {
 		return "", err
 	}
-	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
+	if err := os.Chmod(tmp.Name(), 0o640); err != nil {
 		return "", err
 	}
 	return name, os.Rename(tmp.Name(), path)

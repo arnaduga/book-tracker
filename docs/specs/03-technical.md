@@ -56,7 +56,12 @@ All `/api/*` routes need a session cookie unless noted.
   `given_name`, else the e-mail local part.
 - Administrator = the `groups` claim contains `BT_ADMIN_GROUP`; refreshed at each sign-in.
 - Sessions: random token in an HttpOnly, SameSite=Lax cookie (`Secure` when `BT_PUBLIC_URL` is https), only the SHA-256
-  hash is stored. Dev login sets the user named `admin` as administrator.
+  hash is stored; named `__Host-session` when Secure. Dev login sets the user named `admin` as administrator, and the
+  program refuses to start with `BT_DEV_LOGIN=1` when `BT_PUBLIC_URL` is https.
+- Admin routes refuse sessions older than 24 h (`403 admin_reauth`): the role is only read at sign-in.
+- CSRF: `http.CrossOriginProtection` rejects cross-origin state-changing requests (Origin / Sec-Fetch-Site).
+- Headers: CSP (`script-src 'self'`, no inline script; inline styles allowed), Permissions-Policy (camera for self only),
+  HSTS when Secure, plus nosniff, X-Frame-Options DENY, Referrer-Policy same-origin.
 - pocket-id offers passkeys only (no password, no TOTP). See `docs/how-to/connect-pocket-id.md`: Confidential client, callback
   `<BT_PUBLIC_URL>/auth/callback`, allowed groups = users and admin groups.
 
@@ -68,7 +73,9 @@ All `/api/*` routes need a session cookie unless noted.
   Library `series`; always editable.
 - Covers are downloaded by the server from an allowlist (openlibrary.org, archive.org, books.google.com,
   googleusercontent.com, gstatic.com), https only, sniffed image type, 5 MB max, tiny placeholders rejected, stored in
-  `data/covers` under content-hash names. Deleting or merging a book removes its cover file when nothing uses it.
+  `data/covers` under content-hash names. Deleting or merging a book removes its cover file when nothing uses it; so does replacing or removing a cover.
+- Rate limits (per user, in memory, token bucket, `429 rate_limited` + `Retry-After`): lookups 20 then 1 per 3 s, cover
+  uploads 10 then 1 per 6 s, book create/update 30 then 1 per 2 s. Data directory 0750, cover files 0640.
 
 ## Configuration (environment)
 

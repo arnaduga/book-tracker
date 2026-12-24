@@ -19,7 +19,19 @@ import (
 const (
 	cookieName = "session"
 	sessionTTL = 30 * 24 * time.Hour
+	// adminSessionMax is how old a session may be for administrator actions. The role is only read from the
+	// identity provider at sign-in, so this bounds how long a demoted administrator keeps the rights.
+	adminSessionMax = 24 * time.Hour
 )
+
+// sessionCookieName: over https the cookie gets the __Host- prefix, so a sibling subdomain cannot set or
+// shadow it (the browser only accepts the prefix with Secure, Path=/ and no Domain).
+func (s *Server) sessionCookieName() string {
+	if s.cfg.SecureCookies {
+		return "__Host-" + cookieName
+	}
+	return cookieName
+}
 
 // Config is the server configuration.
 type Config struct {
@@ -50,11 +62,14 @@ type Server struct {
 	providers []lookup.Provider
 	covers    *CoverStore
 	oidc      *oidcClient
+
+	lookupLimit, coverLimit, writeLimit *limiter
 }
 
 // New builds the HTTP handler.
 func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
-	s := &Server{store: st, cfg: cfg, web: web, providers: cfg.Providers, covers: cfg.Covers}
+	s := &Server{store: st, cfg: cfg, web: web, providers: cfg.Providers, covers: cfg.Covers,
+		lookupLimit: newLimiter(3*time.Second, 20), coverLimit: newLimiter(6*time.Second, 10), writeLimit: newLimiter(2*time.Second, 30)}
 	if s.providers == nil {
 		s.providers = []lookup.Provider{
 			lookup.BnF{}, // first: best data for French editions
@@ -84,13 +99,13 @@ func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
 	mux.HandleFunc("DELETE /api/admin/books/{id}", s.requireAdmin(s.handleAdminDeleteBook))
 	mux.HandleFunc("POST /api/admin/books/{id}/merge", s.requireAdmin(s.handleAdminMergeBook))
 	mux.HandleFunc("GET /api/books", s.requireUser(s.handleSearchBooks))
-	mux.HandleFunc("POST /api/books", s.requireUser(s.handleCreateBook))
-	mux.HandleFunc("PUT /api/books/{id}/cover", s.requireUser(s.handleUploadCover))
+	mux.HandleFunc("POST /api/books", s.requireUser(limited(s.writeLimit, s.handleCreateBook)))
+	mux.HandleFunc("PUT /api/books/{id}/cover", s.requireUser(limited(s.coverLimit, s.handleUploadCover)))
 	mux.HandleFunc("DELETE /api/books/{id}/cover", s.requireUser(s.handleDeleteCover))
-	mux.HandleFunc("GET /api/lookup", s.requireUser(s.handleLookup))
+	mux.HandleFunc("GET /api/lookup", s.requireUser(limited(s.lookupLimit, s.handleLookup)))
 	mux.HandleFunc("GET /covers/{name}", s.serveCover)
 	mux.HandleFunc("GET /api/books/{id}", s.requireUser(s.handleGetBook))
-	mux.HandleFunc("PUT /api/books/{id}", s.requireUser(s.handleUpdateBook))
+	mux.HandleFunc("PUT /api/books/{id}", s.requireUser(limited(s.writeLimit, s.handleUpdateBook)))
 	mux.HandleFunc("GET /api/reads", s.requireUser(s.handleListReads))
 	mux.HandleFunc("POST /api/reads", s.requireUser(s.handleCreateRead))
 	mux.HandleFunc("PUT /api/reads/{id}", s.requireUser(s.handleUpdateRead))
@@ -114,7 +129,9 @@ func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
 		files.ServeHTTP(w, r)
 	}))
 
-	return securityHeaders(mux)
+	// Cross-origin browser requests that change state are refused (CSRF), on top of SameSite=Lax cookies.
+	// Requests without Origin / Sec-Fetch-Site headers (curl, tests) pass: they cannot come from a victim's browser.
+	return securityHeaders(cfg.SecureCookies, http.NewCrossOriginProtection().Handler(mux))
 }
 
 type userHandler func(w http.ResponseWriter, r *http.Request, u store.User)
@@ -132,7 +149,7 @@ func (s *Server) requireUser(h userHandler) http.HandlerFunc {
 }
 
 func (s *Server) currentUser(r *http.Request) (store.User, error) {
-	c, err := r.Cookie(cookieName)
+	c, err := r.Cookie(s.sessionCookieName())
 	if err != nil {
 		return store.User{}, store.ErrNoSession
 	}
@@ -145,7 +162,7 @@ func (s *Server) startSession(w http.ResponseWriter, u store.User) error {
 		return err
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name:     cookieName,
+		Name:     s.sessionCookieName(),
 		Value:    token,
 		Path:     "/",
 		Expires:  expires,
@@ -186,10 +203,10 @@ func (s *Server) handleChangelog(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
-	if c, err := r.Cookie(cookieName); err == nil {
+	if c, err := r.Cookie(s.sessionCookieName()); err == nil {
 		_ = s.store.DeleteSession(c.Value)
 	}
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.cfg.SecureCookies, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: s.sessionCookieName(), Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.cfg.SecureCookies, SameSite: http.SameSiteLaxMode})
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -223,12 +240,22 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	}
 }
 
-func securityHeaders(next http.Handler) http.Handler {
+// csp: scripts, fonts, images and connections only from this origin. Inline styles stay allowed because the
+// UI sets a few style attributes; inline scripts, plugins, framing and foreign form targets are not.
+const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
+	"object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+
+func securityHeaders(secure bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("X-Frame-Options", "DENY")
+		h.Set("Content-Security-Policy", csp)
+		h.Set("Permissions-Policy", "camera=(self), microphone=(), geolocation=(), payment=()")
+		if secure {
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
 		next.ServeHTTP(w, r)
 	})
 }

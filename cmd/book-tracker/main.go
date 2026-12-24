@@ -24,7 +24,7 @@ func main() {
 	addr := env("BT_ADDR", ":8080")
 	dataDir := env("BT_DATA_DIR", "./data")
 
-	if err := os.MkdirAll(filepath.Join(dataDir, "covers"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(dataDir, "covers"), 0o750); err != nil {
 		log.Fatal(err)
 	}
 	st, err := store.Open(filepath.Join(dataDir, "book-tracker.db"))
@@ -45,6 +45,9 @@ func main() {
 		assets = sub
 	}
 	oidcCfg := oidcFromEnv()
+	if err := checkDevLogin(env("BT_DEV_LOGIN", "") == "1", env("BT_PUBLIC_URL", "")); err != nil {
+		log.Fatal(err)
+	}
 	handler := server.New(st, server.Config{
 		OIDC:      oidcCfg,
 		Changelog: booktracker.Changelog,
@@ -121,4 +124,13 @@ func oidcFromEnv() *server.OIDCConfig {
 	}
 	log.Printf("OIDC sign-in enabled (issuer %s, redirect %s/auth/callback, admin group %q)", c.Issuer, strings.TrimRight(c.PublicURL, "/"), c.AdminGroup)
 	return &c
+}
+
+// checkDevLogin refuses the passwordless dev login on a public https deployment: anyone could sign in as
+// "admin" there. (Local http URLs and runs without a public URL stay allowed.)
+func checkDevLogin(devLogin bool, publicURL string) error {
+	if devLogin && strings.HasPrefix(strings.ToLower(publicURL), "https://") {
+		return errors.New("BT_DEV_LOGIN=1 is not allowed when BT_PUBLIC_URL is https: unset BT_DEV_LOGIN")
+	}
+	return nil
 }

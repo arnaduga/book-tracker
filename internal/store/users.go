@@ -23,6 +23,8 @@ type User struct {
 	IsAdmin bool `json:"is_admin"`
 	// ShareReads says whether other readers can see this user's reads and statistics.
 	ShareReads bool `json:"share_reads"`
+	// SessionExpires is when the session this user was resolved from ends (set by UserBySession only).
+	SessionExpires time.Time `json:"-"`
 }
 
 // UpsertUser creates the user on first login and refreshes name/email afterwards.
@@ -64,13 +66,15 @@ func (s *Store) CreateSession(userID int64, ttl time.Duration) (string, time.Tim
 func (s *Store) UserBySession(token string) (User, error) {
 	var u User
 	var em, lang, theme sql.NullString
+	var expires string
 	err := s.DB.QueryRow(`
-		SELECT u.id, u.name, u.email, u.language, u.theme, u.is_admin, u.share_reads FROM sessions s JOIN users u ON u.id = s.user_id
+		SELECT u.id, u.name, u.email, u.language, u.theme, u.is_admin, u.share_reads, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = ? AND s.expires_at > ?`,
-		hashToken(token), time.Now().UTC().Format(time.RFC3339)).Scan(&u.ID, &u.Name, &em, &lang, &theme, &u.IsAdmin, &u.ShareReads)
+		hashToken(token), time.Now().UTC().Format(time.RFC3339)).Scan(&u.ID, &u.Name, &em, &lang, &theme, &u.IsAdmin, &u.ShareReads, &expires)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNoSession
 	}
+	u.SessionExpires, _ = time.Parse(time.RFC3339, expires)
 	u.Email, u.Language, u.Theme = em.String, lang.String, theme.String
 	return u, err
 }

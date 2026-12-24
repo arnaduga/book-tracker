@@ -188,7 +188,7 @@ func TestPrivateReads(t *testing.T) {
 	if rec := call(h, admin, "GET", "/api/admin/users", ""); !strings.Contains(rec.Body.String(), `"private":true`) {
 		t.Fatalf("admin list: %s", rec.Body.String())
 	}
-	if rec := call(h, bob, "GET", "/api/reads?user=99999", ""); rec.Code != http.StatusNotFound {
+	if rec := call(h, bob, "GET", "/api/reads?user=99999", ""); rec.Code != http.StatusForbidden {
 		t.Fatalf("unknown user: %d", rec.Code)
 	}
 

@@ -6,12 +6,14 @@ limited to 64 KiB.
 
 ## Authentication
 
-Sessions use an HttpOnly cookie. "User" routes need a valid session; "admin" routes need an administrator session.
+Sessions use an HttpOnly cookie. "User" routes need a valid session; "admin" routes need an administrator session that is less than 24 hours old (otherwise `403 admin_reauth`: sign in
+again). Browser requests that change data must come from the same origin, otherwise they get `403`.
 
 | Status | Meaning |
 | --- | --- |
 | 401 `unauthenticated` | No valid session. |
 | 403 `forbidden` | Signed in but not an administrator. |
+| 429 `rate_limited` | Too many lookups, cover uploads or book edits; wait for `Retry-After` seconds. |
 
 ## Errors
 

@@ -124,7 +124,7 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 		if e == "access_denied" {
 			s.loginRedirect(w, r, "denied")
 		} else {
-			log.Printf("login: provider returned error %q: %s", e, q.Get("error_description"))
+			log.Printf("login: provider returned error %q: %q", e, q.Get("error_description"))
 			s.loginRedirect(w, r, "failed")
 		}
 		return

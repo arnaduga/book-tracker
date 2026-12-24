@@ -15,7 +15,12 @@ forged and replayed callbacks, and the ID token's signature is checked against t
 After sign-in the application issues its own session: a random token in an HttpOnly, SameSite=Lax cookie (Secure over
 HTTPS). Only a hash of the token is stored, so a copy of the database cannot be used to impersonate anyone. A session
 lasts 30 days. The provider is contacted only at sign-in, which is why changes there (a removed group, a renamed
-user) apply at the next sign-in rather than instantly.
+user) apply at the next sign-in rather than instantly. For administrator actions the rule is stricter: a session
+older than 24 hours is refused with `admin_reauth`, so a demoted administrator loses the rights within a day and
+anyone else simply signs out and in again.
+
+Over HTTPS the cookie is named `__Host-session` (the browser then refuses any copy set by a sibling subdomain), and
+requests that change data are refused when the browser says they come from another origin (CSRF protection).
 
 A person is recognized by the provider's stable `sub`, not by name or email, so renaming them at the provider does not
 create a second account. The display name is taken from the first available of `display_name`, `name`,

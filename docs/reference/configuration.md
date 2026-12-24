@@ -23,7 +23,7 @@ The application is configured with environment variables only. Locally they come
 | `BT_OIDC_CLIENT_ID` | unset | Client id registered at the provider. |
 | `BT_OIDC_CLIENT_SECRET` | unset | Client secret (Confidential client). |
 | `BT_ADMIN_GROUP` | unset | Name of the provider group whose members are administrators. Case-sensitive. Empty: nobody is an administrator. |
-| `BT_DEV_LOGIN` | unset | `1` enables the passwordless development login (`/auth/dev`). Never in production. |
+| `BT_DEV_LOGIN` | unset | `1` enables the passwordless development login (`/auth/dev`). Never in production: the program refuses to start with it when `BT_PUBLIC_URL` is https. |
 
 OIDC is enabled as soon as one of `BT_OIDC_ISSUER`, `BT_OIDC_CLIENT_ID` or `BT_OIDC_CLIENT_SECRET` is set. It then
 requires `BT_OIDC_ISSUER`, `BT_OIDC_CLIENT_ID` and `BT_PUBLIC_URL`; a missing one is a fatal error at startup. The

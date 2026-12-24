@@ -28,4 +28,11 @@ Nothing is released yet. This section becomes `## [0.1.0] - <date>` at the first
 
 - Only a hash of the session token is stored; cookies are HttpOnly, and Secure over https.
 - Administrator rights are checked on the server and refreshed at each sign-in.
+- Cross-origin requests that change data are refused (CSRF); over https the session cookie is `__Host-` prefixed.
+- Content Security Policy, Permissions-Policy and HSTS headers; the front-end no longer uses inline scripts.
+- Administrator actions need a sign-in less than 24 hours old, so removing someone from the admin group takes effect within a day.
+- The dev login cannot be enabled together with an https public URL.
+- Per-user rate limits on ISBN lookups, cover uploads and book edits.
+- Replaced or removed covers are deleted from disk; data directory and cover files are no longer world-readable.
+- Length limits on all book text fields; an unknown reader ID looks the same as a private reader.
 - Cover downloads are limited to allowed hosts, over https, with size and type checks.

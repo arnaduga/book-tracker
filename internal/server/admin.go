@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/arnaud/book-tracker/internal/store"
 )
@@ -14,6 +15,10 @@ func (s *Server) requireAdmin(h userHandler) http.HandlerFunc {
 	return s.requireUser(func(w http.ResponseWriter, r *http.Request, u store.User) {
 		if !u.IsAdmin {
 			fail(w, apiError{http.StatusForbidden, "forbidden", "Administrators only."})
+			return
+		}
+		if time.Since(u.SessionExpires.Add(-sessionTTL)) > adminSessionMax {
+			fail(w, apiError{http.StatusForbidden, "admin_reauth", "Sign in again to use administration."})
 			return
 		}
 		h(w, r, u)
