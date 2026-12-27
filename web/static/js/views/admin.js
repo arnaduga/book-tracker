@@ -1,5 +1,5 @@
 import { h, icon, modal, toast } from '../dom.js';
-import { get, post, del } from '../api.js';
+import { get, post, del, download } from '../api.js';
 import { t } from '../i18n.js';
 
 const authorsLine = (b) => (b.authors || []).join(', ');
@@ -147,6 +147,25 @@ export async function adminView(ctx) {
   let timer;
   search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => loadBooks().catch((e) => toast(e.message, 'error')), 250); });
 
+  const backupBtn = h('button', { class: 'cb-btn cb-btn--secondary', type: 'button' }, icon('download'), t('admin.backupButton'));
+  backupBtn.addEventListener('click', async () => {
+    backupBtn.disabled = true;
+    try {
+      const { blob, filename } = await download('/api/admin/backup/database');
+      const url = URL.createObjectURL(blob);
+      const a = h('a', { href: url, download: filename });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      toast(t('admin.backupDone', { name: filename }));
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      backupBtn.disabled = false;
+    }
+  });
+
   const section = (title, ...kids) => h('article', { class: 'cb-card' },
     h('section', { class: 'cb-section' }, h('div', { class: 'cb-section__head' }, h('h2', { class: 'cb-section__title' }, title)), ...kids));
 
@@ -154,6 +173,7 @@ export async function adminView(ctx) {
     h('div', { class: 'page-head' }, h('h1', { class: 'display' }, t('admin.title')), h('p', { class: 'muted' }, t('admin.intro'))),
     h('div', { class: 'stack-4' },
       section(t('admin.users'), usersBox),
+      section(t('admin.backup'), h('p', { class: 'muted', style: 'margin:0 0 var(--space-3)' }, t('admin.backupIntro')), backupBtn),
       section(t('admin.books'), h('label', { class: 'cb-field' }, h('span', { class: 'cb-field__label' }, t('admin.searchBooks')), search),
         h('div', { class: 'admin-toolbar' }, mergeBtn, selectionInfo), booksBox)));
   await Promise.all([loadUsers(), loadBooks()]);

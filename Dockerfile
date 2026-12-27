@@ -1,12 +1,14 @@
 # syntax=docker/dockerfile:1
-FROM golang:1.26-alpine AS build
+# Always built natively and cross-compiled (pure Go, no cgo): `docker buildx build --platform linux/amd64,linux/arm64` is fast.
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
+ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 # VERSION is read from the file; COMMIT is optional (the build context has no .git): --build-arg COMMIT=$(git rev-parse HEAD)
 ARG COMMIT=""
-RUN CGO_ENABLED=0 go build -trimpath \
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
     -ldflags="-s -w -X github.com/arnaud/book-tracker/internal/version.Version=$(cat VERSION) -X github.com/arnaud/book-tracker/internal/version.Commit=${COMMIT}" \
     -o /out/book-tracker ./cmd/book-tracker
 

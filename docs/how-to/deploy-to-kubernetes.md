@@ -6,6 +6,11 @@ pocket-id, HTTPS through your ingress.
 > The image has been built and run locally, and the manifest parses, but **it has never been applied to a real cluster**.
 > Expect to adjust names (storage class, ingress class, registry) to your setup.
 
+> **On the author's homelab** (Argo CD, Cloudflare Tunnel, `books.zgurl.fr`) the manifests live in the
+> `homelab-apps` repository, directory `book-tracker/`, and follow that repository's conventions. Build the image for
+> both architectures and push it: `docker buildx build --platform linux/amd64,linux/arm64 --build-arg COMMIT=$(git rev-parse HEAD) -t ghcr.io/arnaduga/book-tracker:$(cat VERSION) --push .`
+> The rest of this page describes the generic, standalone manifest.
+
 ## Prerequisites
 
 - A cluster with a `longhorn` storage class (or change `storageClassName` in the manifest).

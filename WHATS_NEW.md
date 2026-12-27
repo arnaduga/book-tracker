@@ -29,7 +29,7 @@ Book tracker is getting ready for its first release. Here is what you will find.
 
 - Sign in with your pocket-id passkey. No new password to remember.
 - Install it on your phone or computer like a regular app.
-- Administrators can tidy the library (merge duplicates, remove books added by mistake) and add a missing read for any reader.
+- Administrators can tidy the library (merge duplicates, remove books added by mistake) add a missing read for any reader, and download a backup of the whole database.
 
 ### Safer by design
 

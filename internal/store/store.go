@@ -17,7 +17,8 @@ var migrationsFS embed.FS
 
 // Store wraps the database handle.
 type Store struct {
-	DB *sql.DB
+	DB   *sql.DB
+	path string // database file ("" for an in-memory database)
 }
 
 // Open opens (and creates if needed) the database at path and applies pending migrations.
@@ -44,6 +45,9 @@ func Open(path string) (*Store, error) {
 	db.SetMaxOpenConns(1)
 
 	s := &Store{DB: db}
+	if path != ":memory:" {
+		s.path = path
+	}
 	if err := s.migrate(); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate: %w", err)

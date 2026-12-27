@@ -20,6 +20,20 @@ cp -R data/covers "covers-backup-$(date +%F)"
 
 Or stop the application and copy the whole `data/` folder.
 
+## Download the database from the application
+
+An administrator can download a consistent copy of the database without any shell access: open **Administration**,
+section **Backup**, and press **Download the database**. The file is named `book-tracker-<date>-<time>.db`.
+
+- It is taken while the application runs (SQLite `VACUUM INTO`), so it is a single, standalone file.
+- It does **not** contain open sessions or pending sign-ins (they are removed from the copy), so restoring it signs
+  everybody out. It does **not** contain the cover images: covers that were downloaded can be fetched again, covers
+  that were uploaded by hand cannot, so back up the `covers/` folder as well.
+- It holds e-mail addresses and every read, including those of readers who keep theirs private. Store it like a
+  secret. Each download is written to the application log with the administrator's name.
+- A session older than 24 hours must sign in again first (as for any administrator action), and downloads are limited
+  to a few per minute.
+
 ## Back up in the cluster
 
 The recommended way is a **Longhorn** backup of the `book-tracker-data` volume:

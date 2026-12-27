@@ -1,12 +1,18 @@
 package server
 
 import (
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
+
+	"github.com/arnaud/book-tracker/internal/store"
 )
 
 func TestAdminEndpointsRequireAdmin(t *testing.T) {
@@ -15,7 +21,7 @@ func TestAdminEndpointsRequireAdmin(t *testing.T) {
 	for _, c := range [][2]string{
 		{"GET", "/api/admin/users"}, {"DELETE", "/api/admin/users/1"}, {"GET", "/api/admin/books"},
 		{"DELETE", "/api/admin/books/1"}, {"POST", "/api/admin/books/1/merge"},
-		{"PUT", "/api/admin/reads/1"}, {"DELETE", "/api/admin/reads/1"}, {"POST", "/api/admin/users/1/reads"},
+		{"PUT", "/api/admin/reads/1"}, {"DELETE", "/api/admin/reads/1"}, {"POST", "/api/admin/users/1/reads"}, {"GET", "/api/admin/backup/database"},
 	} {
 		if rec := call(h, bob, c[0], c[1], `{"into":2}`); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), `"forbidden"`) {
 			t.Errorf("%s %s as a regular user: %d %s", c[0], c[1], rec.Code, rec.Body.String())
@@ -230,5 +236,51 @@ func TestAdminAddsReadForAnotherUser(t *testing.T) {
 	}
 	if rec := call(h, admin, "POST", url, `{"book_id":`+itoa(book.ID)+`,"started_on":"2999-01-02"}`); rec.Code != http.StatusBadRequest {
 		t.Errorf("future date: %d", rec.Code)
+	}
+}
+
+func TestAdminDownloadsDatabaseBackup(t *testing.T) {
+	dir := t.TempDir()
+	st, err := store.Open(filepath.Join(dir, "book-tracker.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	h := New(st, Config{DevLogin: true}, fstest.MapFS{"index.html": {Data: []byte("hi")}})
+	admin, bob := login(t, h, "admin"), login(t, h, "bob")
+	if rec := call(h, bob, "POST", "/api/books", `{"title":"Dune"}`); rec.Code != http.StatusCreated {
+		t.Fatalf("create: %d", rec.Code)
+	}
+
+	rec := call(h, admin, "GET", "/api/admin/backup/database", "")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Disposition"), "attachment; filename=\"book-tracker-") {
+		t.Fatalf("backup: %d %v", rec.Code, rec.Header())
+	}
+	if !strings.HasPrefix(rec.Body.String(), "SQLite format 3") {
+		t.Fatalf("not a SQLite file: %.20q", rec.Body.String())
+	}
+	copyPath := filepath.Join(t.TempDir(), "copy.db")
+	if err := os.WriteFile(copyPath, rec.Body.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", "file:"+copyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var books, sessions int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM books WHERE title = 'Dune'`).Scan(&books); err != nil || books != 1 {
+		t.Errorf("book missing from the backup: %d %v", books, err)
+	}
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sessions`).Scan(&sessions); err != nil || sessions != 0 {
+		t.Errorf("sessions must be stripped from the backup: %d %v", sessions, err)
+	}
+	// The live database keeps its sessions, and no temporary copy is left behind.
+	if rec := call(h, admin, "GET", "/api/me", ""); rec.Code != http.StatusOK {
+		t.Errorf("admin signed out by the backup: %d", rec.Code)
+	}
+	left, _ := filepath.Glob(filepath.Join(dir, "backup-*"))
+	if len(left) != 0 {
+		t.Errorf("temporary backup left behind: %v", left)
 	}
 }

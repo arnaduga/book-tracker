@@ -46,6 +46,14 @@ Nothing is released yet. This section becomes `## [0.1.0] - <date>` at the first
 - `POST /api/admin/users/{id}/reads`: an administrator can add a read for another user (same validation as the owner's;
   `404` for an unknown user or book). The reader page shows an "Add a read" button in administrator mode, with a catalog
   picker.
+- `GET /api/admin/backup/database` and a "Backup" section on the Administration page: an administrator downloads a
+  consistent copy of the SQLite database (`VACUUM INTO`, then `sessions` and `login_states` emptied in the copy;
+  covers are not included). Rate limited (3, then 1 per minute) and logged.
+
+### Changed
+
+- Dockerfile cross-compiles from the build machine's architecture, so a multi-architecture image
+  (`docker buildx build --platform linux/amd64,linux/arm64`) builds without emulation.
 
 ### Security
 

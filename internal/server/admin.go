@@ -1,9 +1,12 @@
 package server
 
 import (
+	"bytes"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/arnaud/book-tracker/internal/store"
@@ -71,6 +74,23 @@ func (s *Server) handleAdminCreateRead(w http.ResponseWriter, r *http.Request, u
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]int64{"id": id})
+}
+
+// handleAdminBackup streams a consistent copy of the SQLite database as a file download.
+func (s *Server) handleAdminBackup(w http.ResponseWriter, r *http.Request, u store.User) {
+	// Build the copy in a buffer first: a failure must be a clean error, not a truncated download.
+	var buf bytes.Buffer
+	if err := s.store.Backup(r.Context(), &buf); err != nil {
+		fail(w, err)
+		return
+	}
+	name := "book-tracker-" + time.Now().UTC().Format("20060102-150405") + ".db"
+	w.Header().Set("Content-Type", "application/vnd.sqlite3")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	w.Header().Set("Content-Length", strconv.Itoa(buf.Len()))
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(buf.Bytes())
+	log.Printf("database backup downloaded by %q (%d bytes)", u.Name, buf.Len())
 }
 
 // handleAdminUpdateRead edits the dates of any user's read, with the same validation as for its owner.

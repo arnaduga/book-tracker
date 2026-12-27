@@ -31,6 +31,23 @@ export async function api(method, path, body) {
   return data;
 }
 
+// Downloads a file served by the API (admin backup): returns { blob, filename }. Errors are translated like api().
+export async function download(path) {
+  let res;
+  try {
+    res = await fetch(path, { credentials: 'same-origin' });
+  } catch {
+    throw new ApiError(0, t('err.network'));
+  }
+  if (!res.ok) {
+    let code = '';
+    try { code = (await res.json()).code || ''; } catch { /* non-JSON body */ }
+    throw new ApiError(res.status, hasKey(`api.${code}`) ? t(`api.${code}`) : t('err.generic'), code);
+  }
+  const m = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '');
+  return { blob: await res.blob(), filename: m ? m[1] : 'book-tracker.db' };
+}
+
 export const get = (p) => api('GET', p);
 export const post = (p, b) => api('POST', p, b);
 export const put = (p, b) => api('PUT', p, b);

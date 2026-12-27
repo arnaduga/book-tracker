@@ -63,13 +63,13 @@ type Server struct {
 	covers    *CoverStore
 	oidc      *oidcClient
 
-	lookupLimit, coverLimit, writeLimit *limiter
+	lookupLimit, coverLimit, writeLimit, backupLimit *limiter
 }
 
 // New builds the HTTP handler.
 func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
 	s := &Server{store: st, cfg: cfg, web: web, providers: cfg.Providers, covers: cfg.Covers,
-		lookupLimit: newLimiter(3*time.Second, 20), coverLimit: newLimiter(6*time.Second, 10), writeLimit: newLimiter(2*time.Second, 30)}
+		lookupLimit: newLimiter(3*time.Second, 20), coverLimit: newLimiter(6*time.Second, 10), writeLimit: newLimiter(2*time.Second, 30), backupLimit: newLimiter(time.Minute, 3)}
 	if s.providers == nil {
 		s.providers = []lookup.Provider{
 			lookup.BnF{}, // first: best data for French editions
@@ -91,6 +91,7 @@ func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
 	mux.HandleFunc("GET /api/me", s.requireUser(s.handleMe))
 	mux.HandleFunc("PUT /api/me", s.requireUser(s.handleUpdateMe))
 	mux.HandleFunc("GET /api/users", s.requireUser(s.handleListUsers))
+	mux.HandleFunc("GET /api/admin/backup/database", s.requireAdmin(limited(s.backupLimit, s.handleAdminBackup)))
 	mux.HandleFunc("GET /api/admin/users", s.requireAdmin(s.handleAdminUsers))
 	mux.HandleFunc("DELETE /api/admin/users/{id}", s.requireAdmin(s.handleAdminDeleteUser))
 	mux.HandleFunc("POST /api/admin/users/{id}/reads", s.requireAdmin(s.handleAdminCreateRead))
