@@ -52,6 +52,9 @@ Nothing is released yet. This section becomes `## [0.1.0] - <date>` at the first
 
 ### Changed
 
+- GitHub Actions workflow (`.github/workflows/docker.yml`): runs the tests, then on every push to `main` builds the
+  amd64 + arm64 image and pushes it to `ghcr.io/<owner>/book-tracker` (tags `sha-<commit>`, `main`, `VERSION`; digest in
+  the job summary). Pull requests run the tests and a build without pushing.
 - Dockerfile cross-compiles from the build machine's architecture, so a multi-architecture image
   (`docker buildx build --platform linux/amd64,linux/arm64`) builds without emulation.
 

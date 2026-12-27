@@ -11,6 +11,16 @@ pocket-id, HTTPS through your ingress.
 > both architectures and push it: `docker buildx build --platform linux/amd64,linux/arm64 --build-arg COMMIT=$(git rev-parse HEAD) -t ghcr.io/arnaduga/book-tracker:$(cat VERSION) --push .`
 > The rest of this page describes the generic, standalone manifest.
 
+## Image built by GitHub Actions
+
+`.github/workflows/docker.yml` runs `make test` and builds the multi-architecture image (amd64 and arm64) on every push
+to `main`, and pushes it to `ghcr.io/<owner>/book-tracker` with the tags `sha-<commit>`, `main` and the content of
+`VERSION`. Pull requests only run the tests and a build. The digest of each pushed image is in the job summary: pin
+that digest in your deployment rather than a moving tag.
+
+The first time, the package is private: on GitHub, open the package *book-tracker* > *Package settings* > *Change
+visibility* and make it public (or give your cluster an image pull secret).
+
 ## Prerequisites
 
 - A cluster with a `longhorn` storage class (or change `storageClassName` in the manifest).
