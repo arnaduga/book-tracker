@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-28
+
 ### Added
 
 - Import of reads from a CSV file, in Settings (`#/settings/import`). The browser reads the file (`csv.js`: comma,

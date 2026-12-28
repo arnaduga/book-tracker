@@ -5,6 +5,8 @@ The full technical history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-28
+
 ### More accurate statistics
 
 - The pages of a book are now spread over the days you read it: a book started in May and finished in June counts for both months, not only the last one.
