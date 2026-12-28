@@ -6,14 +6,22 @@ The application is a Progressive Web App. It is installable only over **HTTPS** 
 works against the deployed instance, not against `http://<ip>:8080`. See
 [Use local HTTPS](use-local-https.md) to test against your computer.
 
-> This has been checked on a desktop browser only. The steps below are the standard ones for each system and have not
-> yet been tried on a real phone.
+> Checked on a desktop browser and on Android with Firefox. The other steps below are the standard ones for each system
+> and have not been tried on a real device.
 
 ## Android (Chrome)
 
 1. Open the application's HTTPS address in Chrome and sign in.
 2. Open the menu (three dots) and choose **Install app** (or **Add to Home screen**).
 3. Confirm. The icon appears on the home screen.
+
+## Android (Firefox)
+
+1. Open the application's HTTPS address in Firefox and sign in.
+2. Open the menu (three dots) and choose **Install** (under **More** in some versions, or **Add to Home screen**).
+3. Confirm. The icon appears on the home screen.
+
+The option is not offered in a private tab.
 
 ## iPhone and iPad (Safari)
 
