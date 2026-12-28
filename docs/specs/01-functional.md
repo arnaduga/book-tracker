@@ -35,13 +35,20 @@ are created automatically at their first sign-in.
 
 ### Adding a book (Library page)
 
-1. **Search the catalog** (title, author, series or ISBN). An empty search lists the most recently added books.
-2. If absent, **create it**: manually, or from an **ISBN**, typed or **scanned with the camera**.
+1. **Search the catalog** (title, author, series or ISBN, in any written form: hyphens, ISBN-10). An empty search lists
+   the most recently added books.
+2. If absent, **add it** from what was typed: a title offers "Add « title »", which searches the online sources by
+   title (BnF, Google Books, Open Library) and lets the user pick the edition in a dialog when there are several (the
+   sheet and cover are then filled in from its ISBN); an ISBN field and a "fill in by hand" link remain available. An
+   ISBN offers the online lookup directly. The ISBN can
+   also be **scanned with the camera**.
 3. ISBN lookup queries **BnF** (SRU/UNIMARC), **Google Books** and **Open Library** concurrently and merges the
    results: BnF first (books are mostly French), empty fields filled from the next source. The form is pre-filled and
    stays editable. If the catalog already has the ISBN, the existing sheet is offered instead.
-4. **Covers** found online are downloaded and stored by the server (not hot-linked); a cover can also be uploaded by
-   hand (resized in the browser) or removed.
+4. **Covers** are searched online as soon as the lookup runs (BnF, Epagine, Open Library, Google Books, Amazon, tried
+   in parallel in that order of preference), stored by the server (not hot-linked) and **shown in the form before
+   saving**; if none is found the user is told. A **Find online** button repeats the search for an existing sheet. A
+   cover can also be uploaded by hand (resized in the browser) or removed.
 5. Slow operations (online lookup, saving a book with its cover) show a **busy overlay** with an animated book.
 
 ## Statistics

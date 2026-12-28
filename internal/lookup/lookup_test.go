@@ -165,3 +165,76 @@ func TestNormalizers(t *testing.T) {
 		t.Errorf("splitSeries plain: %q %v", s, n)
 	}
 }
+
+func TestBnFExposesItsCoverThroughTheArk(t *testing.T) {
+	d := &fakeDoer{routes: map[string]string{"catalogue.bnf.fr": "bnf_petit_prince.xml"}}
+	m, err := BnF{Client: d}.Lookup(context.Background(), "9782070612758")
+	if err != nil || m == nil {
+		t.Fatalf("lookup: %v %v", m, err)
+	}
+	want := "https://catalogue.bnf.fr/couverture?&appName=NE&idArk=ark%3A%2F12148%2Fcb41023439w&couverture=1"
+	if len(m.CoverURLs) != 1 || m.CoverURLs[0] != want {
+		t.Errorf("cover candidates: %v, want [%s]", m.CoverURLs, want)
+	}
+}
+
+func TestCoverCandidatesOrderAndDedup(t *testing.T) {
+	m := Metadata{
+		ISBN13:    "9782070612758",
+		CoverURL:  "https://covers.openlibrary.org/b/isbn/9782070612758-L.jpg?default=false", // same as the generic Open Library one
+		CoverURLs: []string{"https://catalogue.bnf.fr/couverture?x"},
+	}
+	got := CoverCandidates(m)
+	wantPrefixes := []string{
+		"https://catalogue.bnf.fr/", "https://images.epagine.fr/758/9782070612758_1_75.jpg",
+		"https://covers.openlibrary.org/", "https://books.google.com/books/content?", "https://images-na.ssl-images-amazon.com/images/P/2070612759.",
+	}
+	if len(got) != len(wantPrefixes) {
+		t.Fatalf("got %d candidates: %v", len(got), got)
+	}
+	for i, p := range wantPrefixes {
+		if !strings.HasPrefix(got[i], p) {
+			t.Errorf("candidate %d = %s, want prefix %s", i, got[i], p)
+		}
+	}
+	// Without an ISBN only what the sources announced is left.
+	if got := CoverCandidates(Metadata{CoverURL: "https://books.google.com/x"}); len(got) != 1 {
+		t.Errorf("no ISBN: %v", got)
+	}
+}
+
+func TestToISBN10(t *testing.T) {
+	for in, want := range map[string]string{
+		"9782070612758": "2070612759", "9780306406157": "0306406152", "9780140449136": "0140449132",
+		"9791032000000": "", "123": "",
+	} {
+		if got := toISBN10(in); got != want {
+			t.Errorf("toISBN10(%s) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestToISBN13(t *testing.T) {
+	for in, want := range map[string]string{
+		"9782070368228": "9782070368228", "978-2-07-036822-8": "9782070368228", "207036822X": "9782070368228",
+		"2-07-036822-X": "9782070368228", "9782070368229": "", "12": "", "2-07-036822-X (br.)": "",
+	} {
+		if got := toISBN13(in); got != want {
+			t.Errorf("toISBN13(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestBnFSearchParsesEveryRecordWithItsISBN(t *testing.T) {
+	rec := func(title, isbn string) string {
+		return `<srw:record><srw:recordIdentifier>ark:/12148/cb1</srw:recordIdentifier><srw:recordData><mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2">` +
+			`<mxc:datafield tag="010"><mxc:subfield code="a">` + isbn + `</mxc:subfield></mxc:datafield>` +
+			`<mxc:datafield tag="200"><mxc:subfield code="a">` + title + `</mxc:subfield></mxc:datafield></mxc:record></srw:recordData></srw:record>`
+	}
+	xml := `<srw:searchRetrieveResponse xmlns:srw="http://www.loc.gov/zing/srw/"><srw:records>` +
+		rec("Dune", "978-2-266-32048-1") + rec("Dune messie", "2-266-00856-X") + `</srw:records></srw:searchRetrieveResponse>`
+	all, err := parseBnFAll([]byte(xml))
+	if err != nil || len(all) != 2 || all[0].ISBN13 != "9782266320481" || all[1].ISBN13 == "" {
+		t.Fatalf("got %+v, %v", all, err)
+	}
+}

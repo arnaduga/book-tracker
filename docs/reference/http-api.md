@@ -88,7 +88,14 @@ host; see [Configuration](configuration.md#fixed-limits-not-configurable)).
 `GET /api/lookup` answers either `{"existing": <book>}` when the ISBN is already in the catalog, or
 `{"metadata": {isbn13, title, subtitle, authors, series, series_number, publisher, published_date, pages, language,
 description, cover_url, sources}}` where `sources` lists the providers that answered (`BnF`, `Google Books`,
-`Open Library`).
+`Open Library`), plus `cover_file`: the name of the cover the server found and already stored (served at
+`/covers/{name}`), or `""` when no source has one. Sending that name as `cover_file` when creating or updating the book
+attaches it; a name that is not a stored cover is ignored.
+
+| Route | Description |
+| --- | --- |
+| `GET /api/lookup/search?q=` | Searches the online sources by title: `{"results": [metadata...]}`, up to 15 editions, each with an `isbn13`. Rate limited like the lookup. |
+| `GET /api/covers/search?isbn=` | Looks for a cover for this ISBN: `{"cover_file": name}`, or `404 cover_not_found`. Rate limited like the lookup. |
 
 ## Reads
 

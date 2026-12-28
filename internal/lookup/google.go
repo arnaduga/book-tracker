@@ -29,7 +29,11 @@ type googleVolumes struct {
 			Description   string   `json:"description"`
 			PageCount     int      `json:"pageCount"`
 			Language      string   `json:"language"`
-			ImageLinks    struct {
+			Identifiers   []struct {
+				Type       string `json:"type"`
+				Identifier string `json:"identifier"`
+			} `json:"industryIdentifiers"`
+			ImageLinks struct {
 				Thumbnail      string `json:"thumbnail"`
 				SmallThumbnail string `json:"smallThumbnail"`
 			} `json:"imageLinks"`
@@ -82,4 +86,48 @@ func firstNonEmpty(ss ...string) string {
 		}
 	}
 	return ""
+}
+
+// Search finds editions by title. Only volumes that carry an ISBN are kept: the ISBN is what the form then looks up.
+func (g GoogleBooks) Search(ctx context.Context, query string) ([]Metadata, error) {
+	if g.APIKey == "" {
+		return nil, nil
+	}
+	base := g.BaseURL
+	if base == "" {
+		base = "https://www.googleapis.com/books/v1/volumes"
+	}
+	params := url.Values{"q": {"intitle:" + query}, "maxResults": {"10"}, "printType": {"books"}, "key": {g.APIKey}}
+	body, err := get(ctx, g.Client, base+"?"+params.Encode())
+	if err != nil {
+		return nil, fmt.Errorf("%s", strings.ReplaceAll(err.Error(), g.APIKey, "***"))
+	}
+	if body == nil {
+		return nil, nil
+	}
+	var v googleVolumes
+	if err := json.Unmarshal(body, &v); err != nil {
+		return nil, fmt.Errorf("google: bad JSON: %w", err)
+	}
+	var out []Metadata
+	for _, it := range v.Items {
+		vi := it.VolumeInfo
+		var isbn string
+		for _, id := range vi.Identifiers {
+			if isbn == "" || id.Type == "ISBN_13" {
+				if c := toISBN13(id.Identifier); c != "" {
+					isbn = c
+				}
+			}
+		}
+		if isbn == "" || vi.Title == "" {
+			continue
+		}
+		out = append(out, Metadata{
+			ISBN13: isbn, Title: cleanText(vi.Title), Subtitle: cleanText(vi.Subtitle), Authors: vi.Authors,
+			Publisher: cleanText(vi.Publisher), PublishedDate: normalizeDate(vi.PublishedDate),
+			Language: normalizeLang(vi.Language), Sources: []string{g.Name()},
+		})
+	}
+	return out, nil
 }

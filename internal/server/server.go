@@ -105,6 +105,8 @@ func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
 	mux.HandleFunc("PUT /api/books/{id}/cover", s.requireUser(limited(s.coverLimit, s.handleUploadCover)))
 	mux.HandleFunc("DELETE /api/books/{id}/cover", s.requireUser(s.handleDeleteCover))
 	mux.HandleFunc("GET /api/lookup", s.requireUser(limited(s.lookupLimit, s.handleLookup)))
+	mux.HandleFunc("GET /api/lookup/search", s.requireUser(limited(s.lookupLimit, s.handleSearchOnline)))
+	mux.HandleFunc("GET /api/covers/search", s.requireUser(limited(s.lookupLimit, s.handleSearchCover)))
 	mux.HandleFunc("GET /covers/{name}", s.serveCover)
 	mux.HandleFunc("GET /api/books/{id}", s.requireUser(s.handleGetBook))
 	mux.HandleFunc("PUT /api/books/{id}", s.requireUser(limited(s.writeLimit, s.handleUpdateBook)))

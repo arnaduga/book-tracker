@@ -27,7 +27,10 @@ type Metadata struct {
 	Language      string   `json:"language,omitempty"` // ISO 639-1
 	Description   string   `json:"description,omitempty"`
 	CoverURL      string   `json:"cover_url,omitempty"`
-	Sources       []string `json:"sources"`
+	// CoverURLs are extra cover candidates from a source that knows an image by other means than a URL
+	// field (the BnF, through the record identifier). Not sent to the browser: see CoverCandidates.
+	CoverURLs []string `json:"-"`
+	Sources   []string `json:"sources"`
 }
 
 // Provider is one metadata source. Lookup returns (nil, nil) when the ISBN is unknown to it.
@@ -107,6 +110,7 @@ func merge(dst, src *Metadata) {
 	if dst.CoverURL == "" {
 		dst.CoverURL = src.CoverURL
 	}
+	dst.CoverURLs = append(dst.CoverURLs, src.CoverURLs...)
 }
 
 var (
@@ -147,4 +151,93 @@ func cleanText(s string) string {
 // Doer is the part of *http.Client the providers need (lets tests inject fakes).
 type Doer interface {
 	Do(req *http.Request) (*http.Response, error)
+}
+
+// Searcher is implemented by the providers that can also search by title.
+type Searcher interface {
+	Search(ctx context.Context, query string) ([]Metadata, error)
+}
+
+// maxSearchResults caps what the selection dialog has to show.
+const maxSearchResults = 15
+
+// Search looks a title up in every provider that supports it, concurrently, and returns the editions that carry an
+// ISBN, without duplicates, in provider order (so BnF editions come first).
+func Search(ctx context.Context, providers []Provider, query string) []Metadata {
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return nil
+	}
+	results := make([][]Metadata, len(providers))
+	var wg sync.WaitGroup
+	for i, p := range providers {
+		s, ok := p.(Searcher)
+		if !ok {
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			pctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+			defer cancel()
+			ms, err := s.Search(pctx, query)
+			if err != nil {
+				log.Printf("search %s: %v", p.Name(), err)
+				return
+			}
+			results[i] = ms
+		}()
+	}
+	wg.Wait()
+	out := []Metadata{}
+	seen := map[string]bool{}
+	for _, ms := range results {
+		for _, m := range ms {
+			if m.ISBN13 == "" || seen[m.ISBN13] || len(out) >= maxSearchResults {
+				continue
+			}
+			seen[m.ISBN13] = true
+			if m.Authors == nil {
+				m.Authors = []string{}
+			}
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// toISBN13 returns the bare ISBN-13 for an ISBN-10 or ISBN-13 written in any form, or "" if it is neither.
+func toISBN13(s string) string {
+	var d []byte
+	for _, c := range []byte(s) {
+		switch {
+		case c >= '0' && c <= '9', (c == 'X' || c == 'x') && len(d) == 9:
+			d = append(d, c)
+		case c == '-' || c == ' ':
+		default:
+			return "" // text after the number ("2-07-036822-X (br.)") is not an ISBN we trust
+		}
+	}
+	switch len(d) {
+	case 13:
+		if sum := isbn13Sum(string(d)); sum%10 == 0 && (d[0] == '9') {
+			return string(d)
+		}
+	case 10:
+		core := "978" + string(d[:9])
+		return core + string(rune('0'+(10-isbn13Sum(core+"0")%10)%10))
+	}
+	return ""
+}
+
+func isbn13Sum(s string) int {
+	sum := 0
+	for i := 0; i < len(s); i++ {
+		w := 1
+		if i%2 == 1 {
+			w = 3
+		}
+		sum += int(s[i]-'0') * w
+	}
+	return sum
 }

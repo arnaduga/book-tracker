@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -14,14 +15,22 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/arnaud/book-tracker/internal/store"
 )
 
-const maxCoverBytes = 5 << 20
+const (
+	maxCoverBytes = 5 << 20
+	minCoverBytes = 4096
+)
 
 // Cover images are only downloaded from the hosts our metadata sources use. The URL comes from the
 // browser (it was returned by a lookup), so this allowlist is what stops the server from being
 // used to fetch arbitrary internal or external addresses.
-var coverHostSuffixes = []string{"openlibrary.org", "archive.org", "books.google.com", "googleusercontent.com", "gstatic.com"}
+var coverHostSuffixes = []string{
+	"openlibrary.org", "archive.org", "books.google.com", "googleusercontent.com", "gstatic.com", // Open Library, Google Books
+	"catalogue.bnf.fr", "images.epagine.fr", "images-na.ssl-images-amazon.com", // BnF, Hachette Livre distribution, Amazon
+}
 
 func coverHostAllowed(host string) bool {
 	host = strings.ToLower(host)
@@ -90,7 +99,9 @@ func (cs *CoverStore) Fetch(ctx context.Context, rawURL string) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	if len(data) < 1500 && len(data) <= maxCoverBytes { // Open Library and Google serve a 1x1 or tiny placeholder when they have no cover
+	// Sources answer 200 with a stock "no image" picture when they have no cover: a 1x1 gif (Amazon, Open Library),
+	// a 1.2 KB PNG (Google), a 2.7 KB PNG (Epagine). A real cover is always bigger than this.
+	if len(data) < minCoverBytes {
 		return "", errors.New("cover is a placeholder")
 	}
 	return cs.Save(data)
@@ -116,6 +127,9 @@ func (cs *CoverStore) Save(data []byte) (string, error) {
 	name := hex.EncodeToString(sum[:8]) + ext
 	path := filepath.Join(cs.Dir, name)
 	if _, err := os.Stat(path); err == nil {
+		// Known image: refresh its date so that the cleanup of unused covers leaves it alone for now.
+		now := time.Now()
+		_ = os.Chtimes(path, now, now)
 		return name, nil
 	}
 	tmp, err := os.CreateTemp(cs.Dir, "cover-*.tmp")
@@ -145,4 +159,98 @@ func (s *Server) serveCover(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	http.ServeFile(w, r, filepath.Join(s.covers.Dir, name))
+}
+
+// Has reports whether a cover file with this name exists (names are validated, so this cannot leave Dir).
+func (cs *CoverStore) Has(name string) bool {
+	if !coverNameRe.MatchString(name) {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(cs.Dir, name))
+	return err == nil
+}
+
+type coverResult struct {
+	name string
+	err  error
+}
+
+// Find downloads the candidates in parallel and keeps the first one, in list order, that is a real image: a
+// slow or failing source never delays a better one more than the shared timeout, and as soon as the best
+// available answer is known the other downloads are cancelled. It returns the stored file name and the
+// candidate URL it came from, or ErrNoCover.
+func (cs *CoverStore) Find(ctx context.Context, urls []string) (name, from string, err error) {
+	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+	results := make([]chan coverResult, len(urls))
+	for i, u := range urls {
+		results[i] = make(chan coverResult, 1)
+		go func() {
+			n, err := cs.Fetch(ctx, u)
+			results[i] <- coverResult{n, err}
+		}()
+	}
+	for i := range urls {
+		r := <-results[i]
+		if r.err != nil {
+			log.Printf("cover candidate %s: %v", urlHost(urls[i]), r.err)
+			continue
+		}
+		cancel()
+		go cs.dropLosers(results[i+1:], r.name)
+		return r.name, urls[i], nil
+	}
+	return "", "", ErrNoCover
+}
+
+// dropLosers deletes the files that lower-priority candidates stored before they were cancelled.
+// The file kept by the caller is never touched, even when another candidate produced the same image.
+func (cs *CoverStore) dropLosers(rest []chan coverResult, keep string) {
+	for _, ch := range rest {
+		if r := <-ch; r.err == nil && r.name != keep {
+			_ = os.Remove(filepath.Join(cs.Dir, r.name))
+		}
+	}
+}
+
+func urlHost(raw string) string {
+	if u, err := url.Parse(raw); err == nil {
+		return u.Hostname()
+	}
+	return "?"
+}
+
+// ErrNoCover means no candidate gave a usable image.
+var ErrNoCover = errors.New("no cover found")
+
+// PurgeOrphanCovers deletes cover files that no book uses and that are older than maxAge. Covers found by an
+// online lookup are stored before the book is saved, so a lookup that is abandoned leaves a file behind.
+func PurgeOrphanCovers(st *store.Store, dir string, maxAge time.Duration) (int, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0, err
+	}
+	removed := 0
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil || time.Since(info.ModTime()) < maxAge {
+			continue
+		}
+		name := e.Name()
+		stale := strings.HasSuffix(name, ".tmp") // an interrupted download
+		if !stale && coverNameRe.MatchString(name) {
+			used, err := st.CoverInUse(name)
+			if err != nil {
+				return removed, err
+			}
+			stale = !used
+		}
+		if stale && os.Remove(filepath.Join(dir, name)) == nil {
+			removed++
+		}
+	}
+	return removed, nil
 }

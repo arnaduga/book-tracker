@@ -71,6 +71,12 @@ func main() {
 			if err := st.PurgeExpiredSessions(); err != nil {
 				log.Printf("purge sessions: %v", err)
 			}
+			// Covers fetched by a lookup that was never saved.
+			if n, err := server.PurgeOrphanCovers(st, filepath.Join(dataDir, "covers"), 24*time.Hour); err != nil {
+				log.Printf("purge covers: %v", err)
+			} else if n > 0 {
+				log.Printf("purged %d unused cover files", n)
+			}
 		}
 	}()
 

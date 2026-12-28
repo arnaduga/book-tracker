@@ -93,6 +93,12 @@ dialog.scan { width: min(520px, calc(100% - 2 * var(--space-4))); }
   border-radius: var(--radius-sm); pointer-events: none; }
 dialog.scan .small { margin-top: var(--space-3) !important; }
 
+/* Edition picker (title search) */
+dialog.picker { width: min(40rem, 94vw); max-width: 94vw; }
+dialog.picker .item { display: flex; gap: var(--space-3); align-items: center; justify-content: space-between; }
+dialog.picker .item__body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+dialog.picker .item__actions { flex: 0 0 auto; }
+
 /* Cover field in the book form */
 .cover-field { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-start; }
 .cover-field .cb-stack { flex: 1 1 220px; }

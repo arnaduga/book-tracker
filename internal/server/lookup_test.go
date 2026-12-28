@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
 
@@ -44,11 +45,11 @@ func noisyPNG(t *testing.T) []byte {
 
 type fakeCoverClient struct {
 	body  []byte
-	calls int
+	calls atomic.Int32 // covers are now downloaded in parallel
 }
 
 func (f *fakeCoverClient) Do(req *http.Request) (*http.Response, error) {
-	f.calls++
+	f.calls.Add(1)
 	return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(f.body)), Request: req}, nil
 }
 
@@ -135,8 +136,8 @@ func TestCoverFromDisallowedHostIsIgnored(t *testing.T) {
 			t.Fatalf("%s: %d %s", u, rec.Code, rec.Body.String())
 		}
 	}
-	if cover.calls != 0 {
-		t.Fatalf("no download should have been attempted, got %d", cover.calls)
+	if cover.calls.Load() != 0 {
+		t.Fatalf("no download should have been attempted, got %d", cover.calls.Load())
 	}
 }
 

@@ -1,4 +1,4 @@
-import { h, icon, toast, fmtDay, busyOverlay } from '../dom.js';
+import { h, icon, toast, fmtDay, busyOverlay, modal } from '../dom.js';
 import { get, post, put, api } from '../api.js';
 import { t } from '../i18n.js';
 import { openScanner } from '../scan.js';
@@ -29,6 +29,54 @@ export async function addBookView(ctx) {
     location.hash = `#/book/new?isbn=${isbn}`;
   }
 
+  // Looks the title up online. One edition goes straight to the form (filled in from its ISBN); several open a
+  // dialog to pick the right one; none falls back to a manual sheet with the typed title.
+  async function searchOnline(title) {
+    const hideBusy = busyOverlay(t('add.searching'), t('lookup.busyDetail'));
+    let results;
+    try { results = (await get(`/api/lookup/search?q=${encodeURIComponent(title)}`)).results; } catch (err) { toast(err.message, 'error'); return; } finally { hideBusy(); }
+    const manual = `#/book/new?title=${encodeURIComponent(title)}`;
+    if (!results.length) { toast(t('add.searchNone')); location.hash = manual; return; }
+    const open = (r) => { location.hash = `#/book/new?isbn=${encodeURIComponent(r.isbn13)}`; };
+    if (results.length === 1) { open(results[0]); return; }
+    modal((dlg, close) => {
+      dlg.classList.add('picker');
+      dlg.append(
+        h('h2', { class: 'cb-dialog__title' }, t('add.pickTitle', { title })),
+        h('p', { class: 'cb-dialog__body' }, t('add.pickBody')),
+        h('ul', { class: 'items', style: 'max-height:50vh;overflow:auto;margin:0' }, results.map((r) => h('li', { class: 'item' },
+          h('div', { class: 'item__body' },
+            h('strong', {}, r.title + (r.subtitle ? ` — ${r.subtitle}` : '')),
+            h('span', { class: 'small muted' }, [r.authors.join(', '), r.publisher, r.published_date].filter(Boolean).join(' · ')),
+            h('span', { class: 'small muted' }, `ISBN ${r.isbn13}`)),
+          h('div', { class: 'item__actions' },
+            h('button', { class: 'cb-btn cb-btn--primary', type: 'button', onclick: () => { close(); open(r); } }, t('add.pickThis')))))),
+        h('div', { class: 'cb-dialog__actions' },
+          h('a', { class: 'cb-btn cb-btn--ghost', href: manual, onclick: close }, icon('plus'), t('add.createManual')),
+          h('button', { class: 'cb-btn cb-btn--ghost', type: 'button', onclick: close }, icon('x'), t('common.cancel'))));
+    });
+  }
+
+  // Nothing matches what was typed as a title (or author, series): offer to add the book under that title, or by
+  // its ISBN, which fills in the rest (the typed title is kept).
+  function notFoundByTitle(title) {
+    const isbn = h('input', { class: 'cb-input', inputmode: 'numeric', autocomplete: 'off', 'aria-label': t('book.isbn'), placeholder: t('add.isbnPlaceholder') });
+    const goIsbn = () => {
+      const digits = isbn.value.replace(/[\s-]/g, '');
+      if (!/^(\d{13}|\d{9}[\dXx])$/.test(digits)) { isbn.focus(); toast(t('api.isbn_invalid'), 'error'); return; }
+      location.hash = `#/book/new?isbn=${encodeURIComponent(digits)}&title=${encodeURIComponent(title)}`;
+    };
+    isbn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); goIsbn(); } });
+    return h('div', { class: 'cb-empty' },
+      h('p', { class: 'cb-empty__title' }, t('add.noMatch')),
+      h('p', {}, t('add.createOnce')),
+      h('button', { class: 'cb-btn cb-btn--primary', type: 'button', onclick: () => searchOnline(title) }, icon('search'), t('add.createTitled', { title })),
+      h('a', { class: 'small', style: 'display:block;margin-top:var(--space-3)', href: `#/book/new?title=${encodeURIComponent(title)}` }, t('add.createManual')),
+      h('p', { class: 'small muted', style: 'margin:var(--space-3) 0 var(--space-2)' }, t('add.orIsbn')),
+      h('div', { class: 'search-row' }, isbn,
+        h('button', { class: 'cb-btn cb-btn--secondary', type: 'button', onclick: goIsbn }, icon('search'), t('add.lookupIsbn'))));
+  }
+
   let timer;
   let seq = 0;
   async function run() {
@@ -41,6 +89,7 @@ export async function addBookView(ctx) {
     const digits = q.replace(/[\s-]/g, '');
     const looksLikeIsbn = /^(\d{13}|\d{9}[\dXx])$/.test(digits);
     if (!books.length && looksLikeIsbn) {
+      // What was typed is an ISBN: the sheet is filled in online (title, authors, cover...).
       results.replaceChildren(h('div', { class: 'cb-empty' },
         h('p', { class: 'cb-empty__title' }, t('add.noMatch')),
         h('p', {}, t('add.createOnce')),
@@ -48,8 +97,8 @@ export async function addBookView(ctx) {
       return;
     }
     if (!books.length) {
-      results.replaceChildren(h('div', { class: 'cb-empty' },
-        h('p', { class: 'cb-empty__title' }, q ? t('add.noMatch') : t('add.catalogEmpty')),
+      results.replaceChildren(q ? notFoundByTitle(q) : h('div', { class: 'cb-empty' },
+        h('p', { class: 'cb-empty__title' }, t('add.catalogEmpty')),
         h('p', {}, t('add.createOnce')),
         h('a', { class: 'cb-btn cb-btn--primary', href: createLink.getAttribute('href') }, icon('plus'), t('add.createThis'))));
       return;
@@ -123,6 +172,7 @@ export async function bookFormView(ctx, id) {
     if (!file) return;
     try {
       coverBlob = await prepareCover(file);
+      coverFile = '';
       removeCover = false;
       paintCover(URL.createObjectURL(coverBlob));
       coverRemoveBtn.hidden = false;
@@ -133,20 +183,50 @@ export async function bookFormView(ctx, id) {
   });
   coverRemoveBtn.addEventListener('click', () => {
     coverBlob = null;
+    coverFile = '';
     removeCover = true;
     coverInput.value = '';
     paintCover('');
     coverRemoveBtn.hidden = true;
   });
+  const coverFindSlot = h('div', {}); // filled below with the "find online" button
   const coverField = h('div', { class: 'cb-field' },
     h('label', { class: 'cb-field__label', for: 'cover-file' }, t('cover.label')),
     h('div', { class: 'cover-field' }, coverPreview,
-      h('div', { class: 'cb-stack', style: 'padding:0;gap:var(--space-2)' }, coverInput, coverRemoveBtn,
+      h('div', { class: 'cb-stack', style: 'padding:0;gap:var(--space-2)' }, coverInput, coverFindSlot, coverRemoveBtn,
         h('span', { class: 'cb-field__help' }, t('cover.help')))));
 
-  let coverUrl = ''; // cover found by the last lookup, downloaded by the server when saving
+  let coverFile = ''; // cover found online by the server (already stored, shown in the preview, attached when saving)
   const lookupStatus = h('div', { 'aria-live': 'polite' });
   const lookupBtn = h('button', { class: 'cb-btn cb-btn--secondary', type: 'button' }, icon('search'), t('lookup.button'));
+
+  function setFoundCover(name) {
+    coverFile = name;
+    coverBlob = null;
+    removeCover = false;
+    coverInput.value = '';
+    paintCover(`/covers/${encodeURIComponent(name)}`);
+    coverRemoveBtn.hidden = false;
+  }
+
+  // Looks for a cover by ISBN only (useful for a book that has none, or a wrong one).
+  const coverFindBtn = h('button', { class: 'cb-btn cb-btn--secondary', type: 'button' }, icon('search'), t('cover.find'));
+  coverFindBtn.addEventListener('click', async () => {
+    const isbn = f.isbn13.value.trim();
+    if (!isbn) { f.isbn13.focus(); toast(t('lookup.needIsbn'), 'error'); return; }
+    coverFindBtn.disabled = true;
+    const hideBusy = busyOverlay(t('cover.finding'), t('lookup.busyDetail'));
+    try {
+      const res = await get(`/api/covers/search?isbn=${encodeURIComponent(isbn)}`);
+      setFoundCover(res.cover_file);
+      toast(t('cover.foundOnline'));
+    } catch (err) {
+      toast(err.status === 404 ? t('cover.notFoundOnline') : err.message, 'error');
+    } finally {
+      hideBusy();
+      coverFindBtn.disabled = false;
+    }
+  });
 
   const setIfEmpty = (el, value) => { if (value && !el.value.trim()) el.value = value; };
   let lookingUp = false;
@@ -179,9 +259,13 @@ export async function bookFormView(ctx, id) {
       if (m.pages) setIfEmpty(f.pages, String(m.pages));
       setIfEmpty(f.description, m.description);
       if (m.language) f.language.value = m.language;
-      coverUrl = m.cover_url || '';
       const names = m.sources.map((s) => t(`lookup.source.${s}`)).join(', ');
-      lookupStatus.replaceChildren(callout(`${t('lookup.found', { sources: names })}${coverUrl ? ` ${t('lookup.foundCover')}` : ''}`));
+      // The cover is shown right away, unless the user already chose one by hand.
+      let coverNote = '';
+      if (!coverBlob) {
+        if (res.cover_file) { setFoundCover(res.cover_file); coverNote = t('lookup.foundCover'); } else if (!book.cover_file || removeCover) coverNote = t('lookup.noCover');
+      }
+      lookupStatus.replaceChildren(callout(`${t('lookup.found', { sources: names })} ${coverNote}`.trim()));
     } catch (err) {
       lookupStatus.replaceChildren(h('p', { class: 'form-error', role: 'alert' }, err.message));
     } finally {
@@ -191,6 +275,7 @@ export async function bookFormView(ctx, id) {
       lookupBtn.removeAttribute('aria-busy');
     }
   }
+  coverFindSlot.append(coverFindBtn);
   const scanBtn = h('button', { class: 'cb-btn cb-btn--icon', type: 'button', 'aria-label': t('scan.button') }, icon('scan'));
   scanBtn.addEventListener('click', () => openScanner((isbn) => { f.isbn13.value = isbn; toast(t('scan.found', { isbn })); runLookup(); }));
   lookupBtn.addEventListener('click', runLookup);
@@ -239,7 +324,7 @@ export async function bookFormView(ctx, id) {
       series: f.series.value, series_number: num(f.series_number),
       isbn13: f.isbn13.value, publisher: f.publisher.value, published_date: f.published_date.value,
       pages: num(f.pages), language: f.language.value, description: f.description.value,
-      cover_url: coverUrl,
+      cover_file: coverFile,
     };
     if (body.series_number != null && Number.isNaN(body.series_number)) body.series_number = null;
     if (body.pages != null && !Number.isInteger(body.pages)) {
@@ -250,7 +335,7 @@ export async function bookFormView(ctx, id) {
     save.disabled = true;
     save.setAttribute('aria-busy', 'true');
     // Saving can download the cover on the server (and upload a picture): show progress.
-    const hideBusy = busyOverlay(t('book.saving'), body.cover_url || coverBlob ? t('book.savingCover') : '');
+    const hideBusy = busyOverlay(t('book.saving'), coverBlob ? t('book.savingCover') : '');
     try {
       const saved = editing ? await put(`/api/books/${id}`, body) : await post('/api/books', body);
       try {

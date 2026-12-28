@@ -37,6 +37,8 @@ All `/api/*` routes need a session cookie unless noted.
 | `GET/PUT /api/me` | current user; partial update of `language`, `theme`, `share_reads` |
 | `GET /api/users` | readers who share their reads (plus the caller) with counts |
 | `GET/POST /api/books`, `GET/PUT /api/books/{id}` | catalog search and edit |
+| `GET /api/lookup/search?q=` | editions by title from BnF / Google / Open Library (`lookup.Search`), merged by ISBN |
+| `GET /api/covers/search?isbn=` | find and store a cover by ISBN (`{cover_file}` or 404 `cover_not_found`) |
 | `PUT/DELETE /api/books/{id}/cover` | raw image body (JPEG/PNG/WebP, 5 MB max) |
 | `GET /api/lookup?isbn=` | existing book, or merged online metadata |
 | `GET/POST /api/reads` (`?user=ID`), `PUT/DELETE /api/reads/{id}` | reads; others' reads refused with `reads_private` |
@@ -73,8 +75,14 @@ All `/api/*` routes need a session cookie unless noted.
   quota is 0), Open Library; run concurrently, merged by provider priority (BnF, Google, Open Library).
 - BnF field `225` is the publisher's collection, **not** a series: ignored. Series only from BnF `200$h/$i` or Open
   Library `series`; always editable.
+- Cover search (`lookup.CoverCandidates`, `CoverStore.Find`): candidates in order BnF (ark from the SRU record
+  identifier), Epagine, Open Library by ISBN, the provider cover, Google Books by ISBN, Amazon by ISBN-10; downloaded in
+  parallel, the first success in list order wins, the others are cancelled and their files deleted. `GET /api/lookup`
+  returns the stored `cover_file`; books accept `cover_file` (must be an existing stored name) or `cover_url`.
+  Unreferenced cover files older than 24 h are purged hourly.
 - Covers are downloaded by the server from an allowlist (openlibrary.org, archive.org, books.google.com,
-  googleusercontent.com, gstatic.com), https only, sniffed image type, 5 MB max, tiny placeholders rejected, stored in
+  googleusercontent.com, gstatic.com, catalogue.bnf.fr, images.epagine.fr, images-na.ssl-images-amazon.com), https only,
+  sniffed image type, 5 MB max, images under 4 KiB rejected as placeholders, stored in
   `data/covers` under content-hash names. Deleting or merging a book removes its cover file when nothing uses it; so does replacing or removing a cover.
 - Rate limits (per user, in memory, token bucket, `429 rate_limited` + `Retry-After`): lookups 20 then 1 per 3 s, cover
   uploads 10 then 1 per 6 s, book create/update 30 then 1 per 2 s. Data directory 0750, cover files 0640.

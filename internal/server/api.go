@@ -124,7 +124,11 @@ func validateBook(b *store.Book) error {
 }
 
 func (s *Server) handleSearchBooks(w http.ResponseWriter, r *http.Request, _ store.User) {
-	books, err := s.store.SearchBooks(r.URL.Query().Get("q"), 30)
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if isbn := normalizeISBN(q); isbn != "" {
+		q = isbn // an ISBN-10 or a hyphenated ISBN finds the book stored under its bare ISBN-13
+	}
+	books, err := s.store.SearchBooks(q, 30)
 	if err != nil {
 		fail(w, err)
 		return
@@ -150,10 +154,23 @@ type bookInput struct {
 	CoverURL string `json:"cover_url"`
 }
 
-// attachCover downloads the cover into b.CoverFile. A failure only means "no cover": it is logged, not returned.
-func (s *Server) attachCover(r *http.Request, b *store.Book, coverURL string) {
+// The embedded Book already carries "cover_file": the name of a cover stored by a lookup.
+
+// attachCover sets b.CoverFile. The browser normally sends the file an earlier lookup already stored (cover_file,
+// shown to the user before saving); an unknown name is ignored. Otherwise a cover_url is downloaded now. A failure
+// only means "no cover": it is logged, not returned.
+func (s *Server) attachCover(r *http.Request, b *store.Book, coverFile, coverURL string) {
 	b.CoverFile = ""
-	if coverURL == "" || s.covers == nil {
+	if s.covers == nil {
+		return
+	}
+	if coverFile != "" {
+		if s.covers.Has(coverFile) {
+			b.CoverFile = coverFile
+		}
+		return
+	}
+	if coverURL == "" {
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
@@ -180,7 +197,7 @@ func (s *Server) handleCreateBook(w http.ResponseWriter, r *http.Request, u stor
 	if b.Source == "" {
 		b.Source = "manual"
 	}
-	s.attachCover(r, &b, in.CoverURL)
+	s.attachCover(r, &b, in.CoverFile, in.CoverURL)
 	created, err := s.store.CreateBook(b, u.ID)
 	if err != nil {
 		fail(w, err)
@@ -210,7 +227,7 @@ func (s *Server) handleUpdateBook(w http.ResponseWriter, r *http.Request, _ stor
 		fail(w, err)
 		return
 	}
-	s.attachCover(r, &b, in.CoverURL) // an empty result keeps the current cover
+	s.attachCover(r, &b, in.CoverFile, in.CoverURL) // an empty result keeps the current cover
 	updated, err := s.store.UpdateBook(id, b)
 	if err != nil {
 		s.removeCoverIfUnused(b.CoverFile)
@@ -411,7 +428,52 @@ func (s *Server) handleLookup(w http.ResponseWriter, r *http.Request, _ store.Us
 		fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"metadata": m})
+	// Find the cover now, so that the user sees it (or learns there is none) before saving the book.
+	coverFile := s.findCover(r, m)
+	writeJSON(w, http.StatusOK, map[string]any{"metadata": m, "cover_file": coverFile})
+}
+
+// handleSearchOnline looks a title up in the online sources: the editions found, each with an ISBN to pick from.
+func (s *Server) handleSearchOnline(w http.ResponseWriter, r *http.Request, _ store.User) {
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if q == "" || len(q) > 200 {
+		fail(w, badRequest("query_invalid", "Type a title to search for."))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"results": lookup.Search(r.Context(), s.providers, q)})
+}
+
+// findCover stores the best cover found for the book and returns its file name ("" when there is none).
+func (s *Server) findCover(r *http.Request, m lookup.Metadata) string {
+	if s.covers == nil {
+		return ""
+	}
+	name, from, err := s.covers.Find(r.Context(), lookup.CoverCandidates(m))
+	if err != nil {
+		return ""
+	}
+	log.Printf("cover for %s found at %s", m.ISBN13, urlHost(from))
+	return name
+}
+
+// handleSearchCover looks for a cover by ISBN (for a book that has none, or a wrong one): it asks the metadata
+// sources first, since the BnF image is reached through its record, then falls back to the ISBN-only sources.
+func (s *Server) handleSearchCover(w http.ResponseWriter, r *http.Request, _ store.User) {
+	isbn := normalizeISBN(r.URL.Query().Get("isbn"))
+	if isbn == "" {
+		fail(w, badRequest("isbn_invalid", "This ISBN is not valid. Check the digits and try again."))
+		return
+	}
+	m, err := lookup.Find(r.Context(), s.providers, isbn)
+	if err != nil {
+		m = lookup.Metadata{ISBN13: isbn} // unknown to every source: the ISBN-only sources can still have an image
+	}
+	name := s.findCover(r, m)
+	if name == "" {
+		writeJSON(w, http.StatusNotFound, map[string]string{"code": "cover_not_found", "error": "No source has a cover for this ISBN."})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"cover_file": name})
 }
 
 // handleUploadCover stores an uploaded image (raw request body) as the cover of a book.

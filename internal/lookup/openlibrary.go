@@ -100,3 +100,49 @@ func splitSeries(s string) (string, *float64) {
 	}
 	return s, nil
 }
+
+// Search finds works by title. A work has many editions: the first ISBN-13 listed stands for it, and the form
+// then looks that ISBN up (the user can still edit everything).
+func (o OpenLibrary) Search(ctx context.Context, query string) ([]Metadata, error) {
+	base := o.BaseURL
+	if base == "" {
+		base = "https://openlibrary.org"
+	}
+	params := url.Values{"title": {query}, "limit": {"6"}, "fields": {"title,author_name,first_publish_year,isbn,publisher"}}
+	body, err := get(ctx, o.Client, base+"/search.json?"+params.Encode())
+	if err != nil || body == nil {
+		return nil, err
+	}
+	var res struct {
+		Docs []struct {
+			Title     string   `json:"title"`
+			Authors   []string `json:"author_name"`
+			Year      int      `json:"first_publish_year"`
+			ISBN      []string `json:"isbn"`
+			Publisher []string `json:"publisher"`
+		} `json:"docs"`
+	}
+	if err := json.Unmarshal(body, &res); err != nil {
+		return nil, fmt.Errorf("openlibrary: bad JSON: %w", err)
+	}
+	var out []Metadata
+	for _, d := range res.Docs {
+		var isbn string
+		for _, c := range d.ISBN {
+			if len(strings.ReplaceAll(c, "-", "")) == 13 {
+				if isbn = toISBN13(c); isbn != "" {
+					break
+				}
+			}
+		}
+		if isbn == "" || d.Title == "" {
+			continue
+		}
+		m := Metadata{ISBN13: isbn, Title: cleanText(d.Title), Authors: d.Authors, Sources: []string{o.Name()}}
+		if d.Year > 0 {
+			m.PublishedDate = strconv.Itoa(d.Year)
+		}
+		out = append(out, m)
+	}
+	return out, nil
+}

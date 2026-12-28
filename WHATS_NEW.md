@@ -5,7 +5,21 @@ The full technical history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
 
-Book tracker is getting ready for its first release. Here is what you will find.
+### Covers you can see before you add a book
+
+- Look up a book by its ISBN and its cover appears right away, before you save. If no cover is found, you are told, so you can add one yourself.
+- Many more places are searched for covers, including the French National Library, which makes a big difference for French books.
+- A "Find online" button looks for a cover for a book that has none.
+
+### Easier to add a book
+
+- Search the catalog by title, author, series or ISBN, written however you like (with hyphens, or the old 10-digit form).
+- Not in the catalog? Click "Add" under the title you typed: the book is searched online, you pick your edition if there are several, and the sheet and cover fill themselves in.
+- Scanning a barcode is faster and works in dimmer light, with a button to switch on your phone's light.
+
+## [0.1.0] - 2026-12-27
+
+The first release.
 
 ### Your reading life, in one place
 

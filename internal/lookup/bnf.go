@@ -14,7 +14,8 @@ import (
 )
 
 // BnF queries the catalogue of the Bibliothèque nationale de France (SRU, UNIMARC).
-// Best source for French editions; it provides no cover.
+// Best source for French editions. The record carries no image, but its ark identifier gives the cover that the
+// BnF catalogue displays (see CoverCandidates).
 type BnF struct {
 	Client  Doer
 	BaseURL string // default https://catalogue.bnf.fr/api/SRU
@@ -34,7 +35,8 @@ type unimarcRecord struct {
 
 type sruResponse struct {
 	Records []struct {
-		Record unimarcRecord `xml:"recordData>record"`
+		Identifier string        `xml:"recordIdentifier"` // ark:/12148/cb...
+		Record     unimarcRecord `xml:"recordData>record"`
 	} `xml:"records>record"`
 }
 
@@ -81,14 +83,29 @@ func hyphenate(isbn13 string) string {
 }
 
 func parseBnF(body []byte) (*Metadata, error) {
+	all, err := parseBnFAll(body)
+	if err != nil || len(all) == 0 {
+		return nil, err
+	}
+	return all[0], nil
+}
+
+// parseBnFAll parses every usable record of an SRU answer.
+func parseBnFAll(body []byte) ([]*Metadata, error) {
 	var resp sruResponse
 	if err := xml.Unmarshal(body, &resp); err != nil {
 		return nil, fmt.Errorf("bnf: bad XML: %w", err)
 	}
-	if len(resp.Records) == 0 {
-		return nil, nil
+	var out []*Metadata
+	for _, r := range resp.Records {
+		if m := bnfRecord(r.Record, arkRe.FindString(r.Identifier)); m != nil {
+			out = append(out, m)
+		}
 	}
-	rec := resp.Records[0].Record
+	return out, nil
+}
+
+func bnfRecord(rec unimarcRecord, ark string) *Metadata {
 	sub := func(tag, code string) string {
 		for _, f := range rec.Fields {
 			if f.Tag != tag {
@@ -104,6 +121,9 @@ func parseBnF(body []byte) (*Metadata, error) {
 	}
 
 	m := &Metadata{}
+	if ark != "" {
+		m.CoverURLs = []string{bnfCoverURL(ark)}
+	}
 	m.Title = sub("200", "a")
 	m.Subtitle = sub("200", "e")
 	// A numbered volume of a literary series is encoded as: $a series, $h number, $i volume title.
@@ -143,9 +163,17 @@ func parseBnF(body []byte) (*Metadata, error) {
 		}
 	}
 	if m.Title == "" {
-		return nil, nil
+		return nil
 	}
-	return m, nil
+	m.ISBN13 = toISBN13(sub("010", "a"))
+	return m
+}
+
+var arkRe = regexp.MustCompile(`ark:/12148/cb[0-9a-z]+`)
+
+// bnfCoverURL is the image the BnF catalogue shows for a record (a 500 error when it has none).
+func bnfCoverURL(ark string) string {
+	return "https://catalogue.bnf.fr/couverture?&appName=NE&idArk=" + url.QueryEscape(ark) + "&couverture=1"
 }
 
 var pagesRe = regexp.MustCompile(`(\d+)\s*p\.`)
@@ -172,4 +200,30 @@ func get(ctx context.Context, c Doer, u string) ([]byte, error) {
 		return nil, fmt.Errorf("HTTP %d from %s", resp.StatusCode, req.URL.Host)
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+}
+
+// Search finds editions by title (the BnF catalogue, printed texts only).
+func (b BnF) Search(ctx context.Context, query string) ([]Metadata, error) {
+	base := b.BaseURL
+	if base == "" {
+		base = "https://catalogue.bnf.fr/api/SRU"
+	}
+	params := url.Values{
+		"version": {"1.2"}, "operation": {"searchRetrieve"}, "recordSchema": {"unimarcxchange"},
+		"maximumRecords": {"10"}, "query": {fmt.Sprintf(`bib.title all "%s" and bib.doctype any "a"`, strings.ReplaceAll(query, `"`, " "))},
+	}
+	body, err := get(ctx, b.Client, base+"?"+params.Encode())
+	if err != nil || body == nil {
+		return nil, err
+	}
+	all, err := parseBnFAll(body)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Metadata, 0, len(all))
+	for _, m := range all {
+		m.Sources = []string{b.Name()}
+		out = append(out, *m)
+	}
+	return out, nil
 }

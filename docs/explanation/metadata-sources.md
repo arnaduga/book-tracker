@@ -11,7 +11,7 @@ When someone enters an ISBN, the server asks three sources **at the same time** 
 
 | Source | Strength |
 | --- | --- |
-| **BnF** (Bibliothèque nationale de France) | Authoritative for French editions: titles, authors, publisher, date, series. No covers. |
+| **BnF** (Bibliothèque nationale de France) | Authoritative for French editions: titles, authors, publisher, date, series. No cover in the record, but its identifier (ark) gives the image the BnF catalogue shows. |
 | **Google Books** | Wide coverage, descriptions and covers. Needs an API key: anonymous use has no quota. |
 | **Open Library** | Covers and English-language books. |
 
@@ -26,6 +26,13 @@ see "not found" and fall back to filling the sheet by hand.
   catalog data is imperfect.
 - **BnF's collection field is not treated as a series.** In BnF records it is the publisher's collection, which would
   create false series.
+- **Covers have their own search.** The metadata sources rarely agree on an image, and the best source for French books
+  (the BnF) has no cover field. So once the metadata is found, the server looks for the cover in several places, in
+  this order: the BnF catalogue image, Epagine (Hachette Livre distribution), Open Library by ISBN, the cover a metadata
+  source announced, Google Books by ISBN, and last the historical Amazon image server (unofficial: remove it from
+  `internal/lookup/cover.go` if you prefer not to use it). They are downloaded at the same time and the best answer in
+  that order wins. Sources answer with a stock "no image" picture instead of an error, so any image under 4 KiB is
+  treated as "no cover". The user sees the cover (or its absence) **before** saving the book.
 - **Covers are copied.** The server downloads the image from an allowed host and stores it, rather than linking to it,
   so that covers keep working if the source disappears and the reader's browser never contacts third parties. The allowed
   hosts and the size cap limit what a malicious address could make the server fetch.

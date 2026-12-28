@@ -7,7 +7,41 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-Nothing is released yet. This section becomes `## [0.1.0] - <date>` at the first release.
+### Added
+
+- Cover lookup by ISBN from sources that do not depend on the metadata providers (`internal/lookup/cover.go`), tried in
+  parallel and kept in priority order: BnF catalogue image (through the record's ark, which the SRU response carries),
+  Epagine (Hachette Livre distribution), Open Library by ISBN, the cover announced by a metadata source, Google Books by
+  ISBN (no key), then the historical Amazon image server by ISBN-10 (unofficial, last resort). The first source that
+  gives a real image wins and the other downloads are cancelled; files stored by the losers are deleted.
+- `GET /api/lookup` now stores the cover and returns its name (`cover_file`) next to the metadata, so the form shows it
+  **before** the book is saved, or tells the user that none was found. `POST`/`PUT /api/books` accept that `cover_file`
+  (a name that does not match an existing stored cover is ignored); `cover_url` still works.
+- `GET /api/covers/search?isbn=` and a "Find online" button in the book form, to look for a cover for a book that has
+  none (rate limited like the lookup).
+- Hourly cleanup of cover files that no book uses and that are older than 24 h (covers fetched by a lookup that was
+  never saved) and of interrupted `.tmp` downloads.
+- Catalog search finds a book by an ISBN written in any form (hyphens, ISBN-10), not only by its bare ISBN-13.
+- When nothing in the catalog matches a typed title, the add page offers "Add « title »", which searches the online
+  sources by title: one edition goes straight to the form (filled in from its ISBN), several open a selection dialog,
+  none falls back to a manual sheet. An ISBN field (keeping the typed title) and a manual link remain available.
+- `GET /api/lookup/search?q=` (rate limited like the lookup): editions found by title, each with its ISBN-13.
+  `lookup.Searcher` is implemented by BnF (SRU `bib.title`, printed texts), Google Books (`intitle:`, needs the key)
+  and Open Library (`search.json`, first ISBN-13 of the work); results are merged by ISBN, BnF first, 15 at most.
+- Barcode scanner: asks the camera for 1920x1080 (the default stream is often 640x480), continuous focus and exposure
+  when supported, a flashlight button when the device has one, and the ZXing fallback now decodes only the central
+  band of the frame at full resolution.
+
+### Changed
+
+- Allowed cover hosts now include `catalogue.bnf.fr`, `images.epagine.fr` and `images-na.ssl-images-amazon.com`.
+- Placeholder detection: any downloaded image under 4 KiB is rejected (the sources answer 200 with stock "no image"
+  pictures of 1 to 3 KB, which the former 1.5 KB limit let through).
+- Covers are downloaded in parallel, so the cover test double is concurrency-safe (`-race` clean).
+
+## [0.1.0] - 2026-12-27
+
+First release, deployed on `books.zgurl.fr`.
 
 ### Added
 
