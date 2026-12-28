@@ -28,8 +28,49 @@ function loadZXing() {
 }
 
 /**
+ * Grey levels (0-255) of an RGBA image, stretched so that the 2nd..98th percentiles fill the whole range. In a dim
+ * room the bars and the paper differ by a few levels only; stretching restores the contrast the binarizer needs.
+ * Returns the luminances and the mean brightness of the original image (0-255), to tell the user when it is too dark.
+ */
+export function stretchLuminance(rgba) {
+  const n = rgba.length / 4;
+  const lum = new Uint8ClampedArray(n);
+  const hist = new Uint32Array(256);
+  let total = 0;
+  for (let i = 0, p = 0; i < n; i++, p += 4) {
+    const y = (rgba[p] * 77 + rgba[p + 1] * 150 + rgba[p + 2] * 29) >> 8;
+    lum[i] = y;
+    hist[y]++;
+    total += y;
+  }
+  const at = (frac) => {
+    let acc = 0;
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= n * frac) return v; }
+    return 255;
+  };
+  const lo = at(0.02);
+  const hi = at(0.98);
+  if (hi - lo >= 8) {
+    const k = 255 / (hi - lo);
+    for (let i = 0; i < n; i++) lum[i] = (lum[i] - lo) * k; // Uint8ClampedArray clamps
+  }
+  return { lum, mean: n ? total / n : 0 };
+}
+
+/** Decodes an EAN-13 from grey levels with ZXing, trying both binarizers (they fail on different images). */
+export function decodeLuminance(Z, reader, lum, width, height) {
+  for (const Binarizer of [Z.HybridBinarizer, Z.GlobalHistogramBinarizer]) {
+    try {
+      return reader.decode(new Z.BinaryBitmap(new Binarizer(new Z.RGBLuminanceSource(lum, width, height)))).getText();
+    } catch { /* not found with this binarizer */ }
+  }
+  return '';
+}
+
+/**
  * Returns an async function that reads an EAN-13 barcode from an image source
  * (<video>, <canvas>, <img>, ImageBitmap) and resolves to its text, or '' if none is found.
+ * The function's `brightness` property is the mean brightness (0-255) of the last frame it analysed, when known.
  */
 export async function createDetector() {
   if ('BarcodeDetector' in window) {
@@ -51,7 +92,7 @@ export async function createDetector() {
   ]));
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  return async (source) => {
+  const detect = async (source) => {
     const w = source.videoWidth || source.naturalWidth || source.width;
     const hgt = source.videoHeight || source.naturalHeight || source.height;
     if (!w || !hgt) return '';
@@ -62,9 +103,11 @@ export async function createDetector() {
     canvas.width = Math.round(sw * scale);
     canvas.height = Math.round(sh * scale);
     ctx.drawImage(source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-    const bitmap = new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(canvas)));
-    try { return reader.decode(bitmap).getText(); } catch { return ''; }
+    const { lum, mean } = stretchLuminance(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
+    detect.brightness = mean;
+    return decodeLuminance(Z, reader, lum, canvas.width, canvas.height);
   };
+  return detect;
 }
 
 function cameraErrorKey(err) {
@@ -86,6 +129,9 @@ async function tuneCamera(track, torchSlot, status) {
   if (caps.focusMode?.includes('continuous')) advanced.focusMode = 'continuous';
   if (caps.exposureMode?.includes('continuous')) advanced.exposureMode = 'continuous';
   if (caps.whiteBalanceMode?.includes('continuous')) advanced.whiteBalanceMode = 'continuous';
+  // A moderate zoom makes the barcode bigger in the frame and lets the user hold the phone beyond the minimum
+  // focus distance, which is the other common reason for a blurry, unreadable image.
+  if (caps.zoom?.max >= 2) advanced.zoom = Math.max(caps.zoom.min ?? 1, 1.5);
   if (Object.keys(advanced).length) await track.applyConstraints({ advanced: [advanced] }).catch(() => {});
   if (caps.torch) {
     let on = false;
@@ -144,6 +190,11 @@ export function openScanner(onIsbn) {
       return;
     }
     status.textContent = t('scan.searching');
+    let dark = 0;
+    // Wait for a fresh camera frame instead of polling blindly: no wasted decode on an image already analysed.
+    const nextFrame = () => new Promise((resolve) => {
+      if (video.requestVideoFrameCallback) { video.requestVideoFrameCallback(() => resolve()); setTimeout(resolve, 500); } else setTimeout(resolve, 100);
+    });
     const tick = async () => {
       if (stopped) return;
       const isbn = isbnFromBarcode(await detect(video));
@@ -153,7 +204,11 @@ export function openScanner(onIsbn) {
         onIsbn(isbn);
         return;
       }
-      setTimeout(tick, 120);
+      // Several dark frames in a row: say so, since this is the usual reason for a scan that never succeeds.
+      dark = detect.brightness < 70 ? dark + 1 : 0;
+      status.textContent = t(dark > 15 ? (torchSlot.childElementCount ? 'scan.darkTorch' : 'scan.dark') : 'scan.searching');
+      await nextFrame();
+      tick();
     };
     tick();
   })();

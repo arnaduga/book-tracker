@@ -31,6 +31,10 @@ All notable changes to this project are documented here. The format follows
 - Barcode scanner: asks the camera for 1920x1080 (the default stream is often 640x480), continuous focus and exposure
   when supported, a flashlight button when the device has one, and the ZXing fallback now decodes only the central
   band of the frame at full resolution.
+- Barcode scanner, low light: the ZXing path stretches the grey levels (2nd to 98th percentile) before binarizing and
+  tries both binarizers; the camera zooms to 1.5x when it can; the loop waits for a new video frame
+  (`requestVideoFrameCallback`) instead of polling; after about 2 s of dark frames the dialog says so and points to the
+  light. Tested on generated EAN-13 images (`scan.test.mjs`), including a dim, flat one that ZXing alone cannot read.
 
 ### Changed
 

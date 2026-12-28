@@ -15,7 +15,7 @@ The full technical history is in [CHANGELOG.md](CHANGELOG.md).
 
 - Search the catalog by title, author, series or ISBN, written however you like (with hyphens, or the old 10-digit form).
 - Not in the catalog? Click "Add" under the title you typed: the book is searched online, you pick your edition if there are several, and the sheet and cover fill themselves in.
-- Scanning a barcode is faster and works in dimmer light, with a button to switch on your phone's light.
+- Scanning a barcode is faster and copes better with dim light: it zooms in, boosts the contrast, tells you when it is too dark, and has a button to switch on your phone's light.
 
 ## [0.1.0] - 2026-12-27
 
