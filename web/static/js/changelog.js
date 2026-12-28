@@ -99,7 +99,8 @@ export function openChangelog(version) {
     (cached ? Promise.resolve(cached) : fetch('/api/changelog').then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }))
       .then((text) => {
         cached = text;
-        const releases = parseChangelog(text);
+        // Right after a release, "Unreleased" is empty: do not show a bare heading.
+        const releases = parseChangelog(text).filter((r) => r.groups.length || r.notes.length);
         body.replaceChildren(...(releases.length ? releases.map(releaseView) : [h('p', { class: 'muted' }, t('changelog.error'))]));
       })
       .catch(() => body.replaceChildren(h('p', { class: 'form-error', role: 'alert' }, t('changelog.error'))));

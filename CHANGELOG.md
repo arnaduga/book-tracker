@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-28
+
+First stable release. It follows 0.1.0, the first deployment.
+
 ### Added
 
 - Cover lookup by ISBN from sources that do not depend on the metadata providers (`internal/lookup/cover.go`), tried in

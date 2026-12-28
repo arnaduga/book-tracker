@@ -52,5 +52,9 @@ test('the real CHANGELOG.md parses and has an Unreleased section', () => {
   const r = parseChangelog(readFileSync(new URL('../../../CHANGELOG.md', import.meta.url), 'utf8'));
   assert.ok(r.length >= 1);
   assert.equal(r[0].version, 'Unreleased');
-  assert.ok(r[0].groups.length >= 1 && r[0].groups.every((g) => g.items.length > 0));
+  // Right after a release the section is empty; once it has entries, none of its groups may be.
+  assert.ok(r[0].groups.every((g) => g.items.length > 0));
+  // The latest release is never empty.
+  const latest = r.find((x) => x.version !== 'Unreleased');
+  assert.ok(latest && latest.groups.length >= 1 && latest.groups.every((g) => g.items.length > 0));
 });

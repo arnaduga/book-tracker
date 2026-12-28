@@ -5,6 +5,10 @@ The full technical history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-28
+
+The first stable version of Book tracker.
+
 ### Covers you can see before you add a book
 
 - Look up a book by its ISBN and its cover appears right away, before you save. If no cover is found, you are told, so you can add one yourself.
