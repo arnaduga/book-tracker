@@ -44,6 +44,8 @@ All `/api/*` routes need a session cookie unless noted.
 | `GET/POST /api/reads` (`?user=ID`), `PUT/DELETE /api/reads/{id}` | reads; others' reads refused with `reads_private` |
 | `GET /covers/{name}` | cover files, immutable cache |
 | `GET /api/admin/users`, `DELETE /api/admin/users/{id}` | administrators only |
+| `GET /api/admin/backup/archive` | zip: database snapshot + referenced covers + manifest |
+| `POST /api/admin/restore` | restore from the zip or a bare `.db`: one transaction (ATTACH, empty all tables, refill common columns, `foreign_key_check`), sessions dropped, previous database kept in `pre-restore/` |
 | `GET /api/admin/backup/database` | download a consistent copy of the database (VACUUM INTO a temp file next to the DB, sessions and login states stripped, removed afterwards) |
 | `POST /api/admin/users/{id}/reads` | add a read for that user (same validation; 404 if the user or book is unknown) |
 | `PUT/DELETE /api/admin/reads/{id}` | edit/delete any read (same validation) |

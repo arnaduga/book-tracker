@@ -115,6 +115,8 @@ Dates are `YYYY-MM-DD`. `finished_on` is empty or absent while the book is being
 | `GET /api/admin/users` | All users with counts and role. |
 | `DELETE /api/admin/users/{id}` | Deletes a user and their reads. |
 | `POST /api/admin/users/{id}/reads` | Adds a read for that reader. Same body as `POST /api/reads`; `404` if the reader or the book does not exist. |
+| `GET /api/admin/backup/archive` | Downloads a zip: `book-tracker.db` (users, books, reads, settings; no sessions), the cover images the books use (`covers/`) and `manifest.json`. |
+| `POST /api/admin/restore` | Replaces everything with an uploaded backup (the raw zip or `.db` as the request body, 2 GiB at most). Answers `{users, books, reads, covers_restored, covers_missing}` and signs everyone out. Errors: `restore_invalid` (400), `restore_too_new` (409), `restore_too_large` (413). All or nothing. |
 | `GET /api/admin/backup/database` | Downloads a consistent copy of the SQLite database (`application/vnd.sqlite3`, attachment). Sessions and pending sign-ins are removed from the copy. Limited to 3 downloads, then 1 per minute. |
 | `PUT /api/admin/reads/{id}` | Updates any reader's read. |
 | `DELETE /api/admin/reads/{id}` | Deletes any reader's read. |

@@ -1,4 +1,4 @@
-import { h, icon, modal, toast } from '../dom.js';
+import { h, icon, modal, toast, busyOverlay } from '../dom.js';
 import { get, post, del, download } from '../api.js';
 import { t } from '../i18n.js';
 
@@ -28,6 +28,53 @@ function confirmDialog({ title, body, confirmLabel, run, onDone }) {
       h('div', { class: 'cb-dialog__actions' },
         h('button', { class: 'cb-btn cb-btn--ghost', type: 'button', onclick: close }, t('common.cancel')), ok));
   });
+}
+
+// Restore a backup: everything in the application is replaced by its content, so the user has to type a word.
+function openRestoreDialog(file) {
+  modal((dlg, close) => {
+    const word = t('admin.restoreWord');
+    const error = h('p', { class: 'form-error', role: 'alert', hidden: true });
+    const typed = h('input', { class: 'cb-input', autocomplete: 'off', 'aria-label': t('admin.restoreType', { word }), placeholder: word });
+    const ok = h('button', { class: 'cb-btn cb-btn--danger', type: 'button', disabled: true }, icon('upload'), t('admin.restoreConfirm'));
+    typed.addEventListener('input', () => { ok.disabled = typed.value.trim().toUpperCase() !== word; });
+    ok.addEventListener('click', async () => {
+      ok.disabled = true;
+      error.hidden = true;
+      const hideBusy = busyOverlay(t('admin.restoreBusy'), t('admin.restoreBusyDetail'));
+      try {
+        const r = await post('/api/admin/restore', file);
+        hideBusy();
+        close();
+        showRestored(r);
+      } catch (err) {
+        hideBusy();
+        error.textContent = err.message;
+        error.hidden = false;
+        ok.disabled = false;
+      }
+    });
+    dlg.append(
+      h('h2', { class: 'cb-dialog__title' }, t('admin.restoreTitle')),
+      h('p', { class: 'cb-dialog__body' }, t('admin.restoreWarn', { file: file.name })),
+      h('label', { class: 'cb-field', style: 'margin-top:var(--space-4)' }, h('span', { class: 'cb-field__label' }, t('admin.restoreType', { word })), typed),
+      error,
+      h('div', { class: 'cb-dialog__actions' },
+        h('button', { class: 'cb-btn cb-btn--ghost', type: 'button', onclick: close }, t('common.cancel')), ok));
+  });
+}
+
+// After a restore nobody is signed in any more: say what was restored, then go back to the sign-in page.
+function showRestored(r) {
+  const dlg = modal((d) => {
+    d.append(
+      h('h2', { class: 'cb-dialog__title' }, t('admin.restoredTitle')),
+      h('p', { class: 'cb-dialog__body' }, t('admin.restoredBody', { users: r.users, books: r.books, reads: r.reads, covers: r.covers_restored })),
+      r.covers_missing ? h('p', { class: 'form-error' }, t('admin.restoredMissing', { n: r.covers_missing })) : null,
+      h('div', { class: 'cb-dialog__actions' },
+        h('button', { class: 'cb-btn cb-btn--primary', type: 'button', onclick: () => location.assign('/') }, t('admin.restoredSignIn'))));
+  });
+  dlg.addEventListener('cancel', (e) => e.preventDefault()); // the only way out is to sign in again
 }
 
 // Merge two selected books: choose which one to keep, then confirm. The other one's reads move onto it.
@@ -147,23 +194,40 @@ export async function adminView(ctx) {
   let timer;
   search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => loadBooks().catch((e) => toast(e.message, 'error')), 250); });
 
-  const backupBtn = h('button', { class: 'cb-btn cb-btn--secondary', type: 'button' }, icon('download'), t('admin.backupButton'));
-  backupBtn.addEventListener('click', async () => {
-    backupBtn.disabled = true;
-    try {
-      const { blob, filename } = await download('/api/admin/backup/database');
-      const url = URL.createObjectURL(blob);
-      const a = h('a', { href: url, download: filename });
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-      toast(t('admin.backupDone', { name: filename }));
-    } catch (err) {
-      toast(err.message, 'error');
-    } finally {
-      backupBtn.disabled = false;
-    }
+  // Downloads a backup file served by the API.
+  const downloadButton = (label, path, variant) => {
+    const btn = h('button', { class: `cb-btn ${variant}`, type: 'button' }, icon('download'), label);
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const hideBusy = busyOverlay(t('admin.backupBusy'), t('admin.backupBusyDetail'));
+      try {
+        const { blob, filename } = await download(path);
+        const url = URL.createObjectURL(blob);
+        const a = h('a', { href: url, download: filename });
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        toast(t('admin.backupDone', { name: filename }));
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        hideBusy();
+        btn.disabled = false;
+      }
+    });
+    return btn;
+  };
+  const backupBtn = downloadButton(t('admin.backupButton'), '/api/admin/backup/database', 'cb-btn--secondary');
+  const archiveBtn = downloadButton(t('admin.archiveButton'), '/api/admin/backup/archive', 'cb-btn--primary');
+
+  // Restore: pick a file, then confirm by typing a word, since it replaces everything.
+  const restoreInput = h('input', { class: 'cb-input', type: 'file', accept: '.zip,.db,application/zip,application/vnd.sqlite3,application/octet-stream', 'aria-label': t('admin.restoreFile') });
+  const restoreBtn = h('button', { class: 'cb-btn cb-btn--danger', type: 'button' }, icon('upload'), t('admin.restoreButton'));
+  restoreBtn.addEventListener('click', () => {
+    const file = restoreInput.files[0];
+    if (!file) { restoreInput.focus(); toast(t('admin.restoreNoFile'), 'error'); return; }
+    openRestoreDialog(file);
   });
 
   const section = (title, ...kids) => h('article', { class: 'cb-card' },
@@ -173,7 +237,12 @@ export async function adminView(ctx) {
     h('div', { class: 'page-head' }, h('h1', { class: 'display' }, t('admin.title')), h('p', { class: 'muted' }, t('admin.intro'))),
     h('div', { class: 'stack-4' },
       section(t('admin.users'), usersBox),
-      section(t('admin.backup'), h('p', { class: 'muted', style: 'margin:0 0 var(--space-3)' }, t('admin.backupIntro')), backupBtn),
+      section(t('admin.backup'), h('p', { class: 'muted', style: 'margin:0 0 var(--space-3)' }, t('admin.backupIntro')),
+        h('div', { class: 'cb-row', style: 'padding:0;flex-wrap:wrap' }, archiveBtn, backupBtn),
+        h('hr', { class: 'cb-divider' }),
+        h('h3', { class: 'cb-section__title', style: 'font-size:var(--text-md,1rem)' }, t('admin.restore')),
+        h('p', { class: 'muted', style: 'margin:0 0 var(--space-3)' }, t('admin.restoreIntro')),
+        h('div', { class: 'stack-4', style: 'gap:var(--space-3)' }, restoreInput, h('div', {}, restoreBtn))),
       section(t('admin.books'), h('label', { class: 'cb-field' }, h('span', { class: 'cb-field__label' }, t('admin.searchBooks')), search),
         h('div', { class: 'admin-toolbar' }, mergeBtn, selectionInfo), booksBox)));
   await Promise.all([loadUsers(), loadBooks()]);

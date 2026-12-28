@@ -36,6 +36,19 @@ All notable changes to this project are documented here. The format follows
   (`requestVideoFrameCallback`) instead of polling; after about 2 s of dark frames the dialog says so and points to the
   light. Tested on generated EAN-13 images (`scan.test.mjs`), including a dim, flat one that ZXing alone cannot read.
 
+- Administration: **full backup** (`GET /api/admin/backup/archive`), a zip with `book-tracker.db` (users, books,
+  authors, reads, settings; sessions and pending logins removed), the cover images the books use under `covers/`, and
+  a `manifest.json`. The database-only download stays.
+- Administration: **restore** (`POST /api/admin/restore`, raw body, the zip or a bare `.db`, 2 GiB at most). The data is
+  copied table by table from the uploaded file (`ATTACH`, all tables emptied first because deleting users cascades,
+  then refilled) in a single transaction with deferred foreign keys and a `foreign_key_check` before the commit, so a
+  refused or failing restore leaves the live database untouched. Refused: not a SQLite file, failed
+  `integrity_check`, missing tables, a schema newer than the application (`restore_too_new`). A backup from an older
+  schema is accepted: columns it lacks take their defaults. Cover entries are only written under the name that is the
+  hash of their bytes and only if they are images; any other entry is ignored. Sessions are dropped: everyone, the
+  administrator included, signs in again. The previous database is kept in `<data dir>/pre-restore` (newest three).
+  The UI asks to type a confirmation word.
+
 ### Changed
 
 - Allowed cover hosts now include `catalogue.bnf.fr`, `images.epagine.fr` and `images-na.ssl-images-amazon.com`.

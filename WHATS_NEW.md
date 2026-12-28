@@ -11,6 +11,11 @@ The full technical history is in [CHANGELOG.md](CHANGELOG.md).
 - Many more places are searched for covers, including the French National Library, which makes a big difference for French books.
 - A "Find online" button looks for a cover for a book that has none.
 
+### Backups you can restore
+
+- Download a complete backup in one click: the readers, the books, every read and all the covers.
+- Restore it whenever you need to, on this server or a new one. A copy of what was there before is kept, just in case.
+
 ### Easier to add a book
 
 - Search the catalog by title, author, series or ISBN, written however you like (with hyphens, or the old 10-digit form).

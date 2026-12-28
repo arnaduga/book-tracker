@@ -92,6 +92,8 @@ func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
 	mux.HandleFunc("PUT /api/me", s.requireUser(s.handleUpdateMe))
 	mux.HandleFunc("GET /api/users", s.requireUser(s.handleListUsers))
 	mux.HandleFunc("GET /api/admin/backup/database", s.requireAdmin(limited(s.backupLimit, s.handleAdminBackup)))
+	mux.HandleFunc("GET /api/admin/backup/archive", s.requireAdmin(limited(s.backupLimit, s.handleAdminArchive)))
+	mux.HandleFunc("POST /api/admin/restore", s.requireAdmin(limited(s.backupLimit, s.handleAdminRestore)))
 	mux.HandleFunc("GET /api/admin/users", s.requireAdmin(s.handleAdminUsers))
 	mux.HandleFunc("DELETE /api/admin/users/{id}", s.requireAdmin(s.handleAdminDeleteUser))
 	mux.HandleFunc("POST /api/admin/users/{id}/reads", s.requireAdmin(s.handleAdminCreateRead))

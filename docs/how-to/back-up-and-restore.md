@@ -20,19 +20,39 @@ cp -R data/covers "covers-backup-$(date +%F)"
 
 Or stop the application and copy the whole `data/` folder.
 
-## Download the database from the application
+## Download a backup from the application
 
-An administrator can download a consistent copy of the database without any shell access: open **Administration**,
-section **Backup**, and press **Download the database**. The file is named `book-tracker-<date>-<time>.db`.
+An administrator can download a backup without any shell access: open **Administration**, section **Backup**.
 
-- It is taken while the application runs (SQLite `VACUUM INTO`), so it is a single, standalone file.
-- It does **not** contain open sessions or pending sign-ins (they are removed from the copy), so restoring it signs
-  everybody out. It does **not** contain the cover images: covers that were downloaded can be fetched again, covers
-  that were uploaded by hand cannot, so back up the `covers/` folder as well.
-- It holds e-mail addresses and every read, including those of readers who keep theirs private. Store it like a
-  secret. Each download is written to the application log with the administrator's name.
-- A session older than 24 hours must sign in again first (as for any administrator action), and downloads are limited
-  to a few per minute.
+- **Download the full backup (zip)** is the one to keep. It holds `book-tracker.db` (users, books, authors, every read,
+  settings), the cover images the books use (`covers/`) and a `manifest.json`. The file is named
+  `book-tracker-full-<date>-<time>.zip`.
+- **Download the database only** gives the SQLite file alone (`book-tracker-<date>-<time>.db`), without the images.
+  Covers that were downloaded can be fetched again; covers uploaded by hand cannot.
+
+Both are taken while the application runs (SQLite `VACUUM INTO`), so they are consistent. Neither contains open
+sessions or pending sign-ins. They do contain e-mail addresses and every read, including those of readers who keep
+theirs private: store them like a secret. Each download is written to the application log with the administrator's
+name. A session older than 24 hours must sign in again first (as for any administrator action), and downloads are
+limited to a few per minute.
+
+## Restore from the application
+
+In **Administration**, section **Restore a backup**, choose the zip (or the `.db` file), press **Restore…** and type
+the confirmation word.
+
+- **It replaces everything**: users, books, reads and covers become those of the backup. Use it on this server after
+  a mishap, or on a new, empty installation to move your data.
+- **Everybody has to sign in again**, you included. Accounts come back as they were, so signing in with the same
+  identity finds the same reads; the administrator role is given at sign-in by your identity provider, as always.
+- **It is all or nothing.** The data is copied in a single transaction: a damaged file, a file that is not a Book
+  tracker backup, or a backup made by a *newer* version of the application is refused and nothing changes. A backup
+  from an older version is accepted.
+- **A safety copy is kept.** Before replacing anything, the current database is saved in `pre-restore/` inside the data
+  folder (the newest three are kept). To undo a restore made by mistake, upload that file with the same screen, or
+  copy it out of the volume.
+- A database file alone restores the data but not the images: books that refer to a cover that is not on the server
+  are reported at the end.
 
 ## Back up in the cluster
 

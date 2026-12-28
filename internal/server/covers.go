@@ -124,7 +124,27 @@ func (cs *CoverStore) Save(data []byte) (string, error) {
 		return "", ErrCoverNotImage
 	}
 	sum := sha256.Sum256(data)
-	name := hex.EncodeToString(sum[:8]) + ext
+	return cs.write(hex.EncodeToString(sum[:8])+ext, data)
+}
+
+// Restore puts back a cover taken from a backup, under the name it had. The name must be the one Save would give
+// these bytes (so a backup cannot plant a file under another name), and the bytes must be an image. Unlike Save, a
+// small image is accepted: it was stored by an earlier version, and a book may refer to it.
+func (cs *CoverStore) Restore(name string, data []byte) error {
+	if !coverNameRe.MatchString(name) || len(data) > maxCoverBytes {
+		return ErrCoverNotImage
+	}
+	ext, ok := coverExt[http.DetectContentType(data)]
+	sum := sha256.Sum256(data)
+	if !ok || name != hex.EncodeToString(sum[:8])+ext {
+		return ErrCoverNotImage
+	}
+	_, err := cs.write(name, data)
+	return err
+}
+
+// write stores the bytes under name unless they are already there.
+func (cs *CoverStore) write(name string, data []byte) (string, error) {
 	path := filepath.Join(cs.Dir, name)
 	if _, err := os.Stat(path); err == nil {
 		// Known image: refresh its date so that the cleanup of unused covers leaves it alone for now.
