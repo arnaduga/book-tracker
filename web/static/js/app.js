@@ -1,6 +1,7 @@
 import { h, icon, toast } from './dom.js';
 import { t, setLanguage, hasKey } from './i18n.js';
 import { settingsView } from './views/settings.js';
+import { importView } from './views/importer.js';
 import { statsView, readerStatsView } from './views/stats.js';
 import { adminView } from './views/admin.js';
 import { openChangelog } from './changelog.js';
@@ -28,6 +29,7 @@ const ROUTES = [
   [/^#\/stats$/, () => statsView(ctx(), state.me.id, state.me.name)],
   [/^#\/readers\/(\d+)\/stats$/, (m) => readerStatsView(ctx(), Number(m[1]))],
   [/^#\/settings$/, () => settingsView(ctx())],
+  [/^#\/settings\/import$/, () => importView(ctx())],
   [/^#\/admin$/, () => adminView(ctx())],
   [/^#\/readers$/, () => readersView(ctx())],
   [/^#\/readers\/(\d+)$/, (m) => readerView(ctx(), Number(m[1]))],

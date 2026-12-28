@@ -22,6 +22,7 @@ Pick the one that matches what you are doing now.
 - [Use local HTTPS](how-to/use-local-https.md)
 - [Deploy to Kubernetes](how-to/deploy-to-kubernetes.md)
 - [Back up and restore the data](how-to/back-up-and-restore.md)
+- [Import reads from a CSV file](how-to/import-reads-from-a-csv-file.md)
 - [Release a new version](how-to/release-a-new-version.md)
 
 ## Reference

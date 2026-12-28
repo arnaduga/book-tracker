@@ -63,13 +63,13 @@ type Server struct {
 	covers    *CoverStore
 	oidc      *oidcClient
 
-	lookupLimit, coverLimit, writeLimit, backupLimit *limiter
+	lookupLimit, coverLimit, writeLimit, backupLimit, importLimit *limiter
 }
 
 // New builds the HTTP handler.
 func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
 	s := &Server{store: st, cfg: cfg, web: web, providers: cfg.Providers, covers: cfg.Covers,
-		lookupLimit: newLimiter(3*time.Second, 20), coverLimit: newLimiter(6*time.Second, 10), writeLimit: newLimiter(2*time.Second, 30), backupLimit: newLimiter(time.Minute, 3)}
+		lookupLimit: newLimiter(3*time.Second, 20), coverLimit: newLimiter(6*time.Second, 10), writeLimit: newLimiter(2*time.Second, 30), backupLimit: newLimiter(time.Minute, 3), importLimit: newLimiter(1500*time.Millisecond, 30)}
 	if s.providers == nil {
 		s.providers = []lookup.Provider{
 			lookup.BnF{}, // first: best data for French editions
@@ -107,6 +107,7 @@ func New(st *store.Store, cfg Config, web fs.FS) http.Handler {
 	mux.HandleFunc("PUT /api/books/{id}/cover", s.requireUser(limited(s.coverLimit, s.handleUploadCover)))
 	mux.HandleFunc("DELETE /api/books/{id}/cover", s.requireUser(s.handleDeleteCover))
 	mux.HandleFunc("GET /api/lookup", s.requireUser(limited(s.lookupLimit, s.handleLookup)))
+	mux.HandleFunc("POST /api/import/resolve", s.requireUser(limited(s.importLimit, s.handleImportResolve)))
 	mux.HandleFunc("GET /api/lookup/search", s.requireUser(limited(s.lookupLimit, s.handleSearchOnline)))
 	mux.HandleFunc("GET /api/covers/search", s.requireUser(limited(s.lookupLimit, s.handleSearchCover)))
 	mux.HandleFunc("GET /covers/{name}", s.serveCover)

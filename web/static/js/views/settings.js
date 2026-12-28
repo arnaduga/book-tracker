@@ -1,4 +1,4 @@
-import { h, toast } from '../dom.js';
+import { h, icon, toast } from '../dom.js';
 import { t, lang } from '../i18n.js';
 import { currentPreference, onThemeChange } from '../theme.js';
 
@@ -90,5 +90,7 @@ export function settingsView(ctx) {
       h('hr', { class: 'cb-divider' }),
       section(t('settings.theme'), theme.group, t('settings.themeHelp')),
       h('hr', { class: 'cb-divider' }),
-      section(t('settings.privacy'), shareControl, t('settings.shareHelp'))));
+      section(t('settings.privacy'), shareControl, t('settings.shareHelp')),
+      h('hr', { class: 'cb-divider' }),
+      section(t('settings.import'), h('div', {}, h('a', { class: 'cb-btn cb-btn--secondary', href: '#/settings/import' }, icon('upload'), t('settings.importButton'))), t('settings.importHelp'))));
 }

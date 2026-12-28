@@ -278,3 +278,5 @@ func TestSearchOnlineByTitle(t *testing.T) {
 		t.Errorf("empty query: %d", rec.Code)
 	}
 }
+
+func init() { lookup.SetBnFInterval(0) } // the tests must not wait

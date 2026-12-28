@@ -37,28 +37,60 @@ export function summarize(rs) {
   };
 }
 
-/** Books and pages finished in each month (1-12) of a year. A book counts in its finish month. */
+const DAY = 86400000;
+const utc = (iso) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+
+/**
+ * The pages of one read, spread over the calendar months of its reading days (the first and the last day included):
+ * [{ year, month, pages }]. A book read from 25 May to 15 June is 22 days, 7 in May and 15 in June, so a third of its
+ * pages go to May. Shares are whole numbers that add up exactly to the book's pages (the leftover pages go to the
+ * months with the biggest remainders). A book without a page count has none.
+ */
+export function pageShares(r) {
+  const pages = r.book.pages || 0;
+  if (!pages || !r.finished_on) return [];
+  const start = utc(r.started_on);
+  const end = utc(r.finished_on);
+  const total = Math.round((end - start) / DAY) + 1;
+  const segments = [];
+  let y = Number(r.started_on.slice(0, 4));
+  let m = Number(r.started_on.slice(5, 7));
+  while (Date.UTC(y, m - 1, 1) <= end) {
+    const from = Math.max(start, Date.UTC(y, m - 1, 1));
+    const to = Math.min(end, Date.UTC(y, m, 1) - DAY);
+    const days = Math.round((to - from) / DAY) + 1;
+    const exact = (pages * days) / total;
+    segments.push({ year: y, month: m, pages: Math.floor(exact), rest: exact - Math.floor(exact) });
+    if (++m > 12) { m = 1; y++; }
+  }
+  let left = pages - segments.reduce((s, x) => s + x.pages, 0);
+  [...segments].sort((a, b) => b.rest - a.rest).forEach((x) => { if (left > 0) { x.pages++; left--; } });
+  return segments.map(({ year, month, pages: p }) => ({ year, month, pages: p }));
+}
+
+/**
+ * Books and pages in each month (1-12) of a year, from the finished reads. A book counts once, in the month it is
+ * finished; its pages are spread over the months it was read in (see pageShares).
+ */
 export function perMonth(rs, year) {
   const out = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, books: 0, pages: 0 }));
   for (const r of rs) {
-    if (yearOf(r.finished_on) !== year) continue;
-    const m = out[monthOf(r.finished_on) - 1];
-    m.books += 1;
-    m.pages += r.book.pages || 0;
+    if (yearOf(r.finished_on) === year) out[monthOf(r.finished_on) - 1].books += 1;
+    for (const s of pageShares(r)) if (s.year === year) out[s.month - 1].pages += s.pages;
   }
   return out;
 }
 
-/** Books and pages per year, from the first to the last year with reads (gaps filled with zero). */
+/** Books and pages per year, from the first to the last year with reads (gaps filled with zero). Pages as in perMonth. */
 export function perYear(rs) {
   if (!rs.length) return [];
-  const ys = rs.map((r) => yearOf(r.finished_on));
+  const first = Math.min(...rs.map((r) => yearOf(r.started_on)));
+  const last = Math.max(...rs.map((r) => yearOf(r.finished_on)));
   const out = [];
-  for (let y = Math.min(...ys); y <= Math.max(...ys); y++) out.push({ year: y, books: 0, pages: 0 });
+  for (let y = first; y <= last; y++) out.push({ year: y, books: 0, pages: 0 });
   for (const r of rs) {
-    const e = out[yearOf(r.finished_on) - out[0].year];
-    e.books += 1;
-    e.pages += r.book.pages || 0;
+    out[yearOf(r.finished_on) - first].books += 1;
+    for (const s of pageShares(r)) out[s.year - first].pages += s.pages;
   }
   return out;
 }

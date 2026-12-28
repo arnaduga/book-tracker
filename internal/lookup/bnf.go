@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -22,6 +23,34 @@ type BnF struct {
 }
 
 func (BnF) Name() string { return "bnf" }
+
+// bnfInterval is the least time between two requests to the BnF, whatever their origin. A public catalogue cuts off
+// clients that hammer it (an import looks up dozens of books in a row), and a short pause costs the user nothing.
+// SetBnFInterval changes that pause (tests).
+func SetBnFInterval(d time.Duration) { bnfMu.Lock(); bnfInterval = d; bnfMu.Unlock() }
+
+var (
+	bnfInterval = 500 * time.Millisecond
+	bnfMu       sync.Mutex
+	bnfLast     time.Time
+)
+
+// WaitBnF blocks until a request to catalogue.bnf.fr is allowed, or the context ends. The cover downloads use it too.
+func WaitBnF(ctx context.Context) error {
+	bnfMu.Lock()
+	next := bnfLast.Add(bnfInterval)
+	if now := time.Now(); next.Before(now) {
+		next = now
+	}
+	bnfLast = next // the slot is reserved: concurrent callers queue up behind it
+	bnfMu.Unlock()
+	select {
+	case <-time.After(time.Until(next)):
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
 
 type unimarcRecord struct {
 	Fields []struct {
@@ -53,6 +82,9 @@ func (b BnF) Lookup(ctx context.Context, isbn13 string) (*Metadata, error) {
 		params := url.Values{
 			"version": {"1.2"}, "operation": {"searchRetrieve"}, "recordSchema": {"unimarcxchange"},
 			"maximumRecords": {"1"}, "query": {fmt.Sprintf(`bib.isbn adj "%s"`, q)},
+		}
+		if err := WaitBnF(ctx); err != nil {
+			return nil, err
 		}
 		body, err := get(ctx, b.Client, base+"?"+params.Encode())
 		if err != nil {
@@ -211,6 +243,9 @@ func (b BnF) Search(ctx context.Context, query string) ([]Metadata, error) {
 	params := url.Values{
 		"version": {"1.2"}, "operation": {"searchRetrieve"}, "recordSchema": {"unimarcxchange"},
 		"maximumRecords": {"10"}, "query": {fmt.Sprintf(`bib.title all "%s" and bib.doctype any "a"`, strings.ReplaceAll(query, `"`, " "))},
+	}
+	if err := WaitBnF(ctx); err != nil {
+		return nil, err
 	}
 	body, err := get(ctx, b.Client, base+"?"+params.Encode())
 	if err != nil || body == nil {

@@ -144,6 +144,8 @@ dialog.picker .item__actions { flex: 0 0 auto; }
   box-shadow: var(--shadow-hard); }
 .busy__title { margin: 0; font-weight: 700; }
 .busy__detail { margin: 0; }
+.busy__bar { width: min(280px, 70vw); height: 12px; border: var(--border-strong) solid var(--line); border-radius: var(--radius-sm); background: var(--surface-sunk); overflow: hidden; }
+.busy__fill { height: 100%; width: 0; background: var(--mint); transition: width .3s ease; }
 .busy-book__line { transform-box: fill-box; transform-origin: left center; animation: busy-write 1.5s ease-in-out infinite; animation-delay: calc(var(--i) * .25s); }
 .busy-book__cover { animation: busy-bob 1.5s ease-in-out infinite; }
 @keyframes busy-write { 0% { transform: scaleX(0); } 45%, 80% { transform: scaleX(1); } 100% { transform: scaleX(0); } }

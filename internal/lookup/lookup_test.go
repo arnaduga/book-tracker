@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 // fakeDoer answers requests from a map of URL-substring -> fixture file (or inline body).
@@ -236,5 +238,28 @@ func TestBnFSearchParsesEveryRecordWithItsISBN(t *testing.T) {
 	all, err := parseBnFAll([]byte(xml))
 	if err != nil || len(all) != 2 || all[0].ISBN13 != "9782266320481" || all[1].ISBN13 == "" {
 		t.Fatalf("got %+v, %v", all, err)
+	}
+}
+
+func init() { SetBnFInterval(0) } // the tests must not wait
+
+func TestBnFRequestsAreSpaced(t *testing.T) {
+	SetBnFInterval(60 * time.Millisecond)
+	defer SetBnFInterval(0)
+	start := time.Now()
+	var wg sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func() { defer wg.Done(); _ = WaitBnF(context.Background()) }()
+	}
+	wg.Wait()
+	// Four callers at once: the last one waits for three intervals.
+	if d := time.Since(start); d < 150*time.Millisecond {
+		t.Errorf("4 requests went through in %v", d)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := WaitBnF(ctx); err == nil {
+		t.Error("a cancelled context must not wait")
 	}
 }

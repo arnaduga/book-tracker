@@ -118,7 +118,7 @@ export function initials(text) {
  * book (lines being written) and a message. It only appears after `delay` ms, so fast answers do not flash it.
  * Returns a function that removes it.
  */
-export function busyOverlay(message, detail = '', delay = 200) {
+export function busyOverlay(message, detail = '', delay = 200, { onCancel, cancelLabel } = {}) {
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 64 64');
@@ -132,11 +132,25 @@ export function busyOverlay(message, detail = '', delay = 200) {
     <rect class="busy-book__line" style="--i:0" x="23" y="16" width="20" height="4" rx="2" fill="var(--ink)"/>
     <rect class="busy-book__line" style="--i:1" x="23" y="25" width="14" height="4" rx="2" fill="var(--ink)"/>
     <rect class="busy-book__line" style="--i:2" x="23" y="34" width="18" height="4" rx="2" fill="var(--ink)"/>`;
+  const titleEl = h('p', { class: 'busy__title' }, message);
+  const detailEl = h('p', { class: 'busy__detail small muted' }, detail);
+  detailEl.hidden = !detail;
+  const bar = h('div', { class: 'busy__bar', hidden: true, role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('div', { class: 'busy__fill' }));
+  const cancelBtn = onCancel && h('button', { class: 'cb-btn cb-btn--ghost', type: 'button', onclick: () => { cancelBtn.disabled = true; onCancel(); } }, cancelLabel || 'Cancel');
   const box = h('div', { class: 'busy', role: 'status', 'aria-live': 'polite' },
-    h('div', { class: 'busy__card' }, svg,
-      h('p', { class: 'busy__title' }, message),
-      detail && h('p', { class: 'busy__detail small muted' }, detail)));
+    h('div', { class: 'busy__card' }, svg, titleEl, bar, detailEl, cancelBtn));
   let shown = false;
   const timer = setTimeout(() => { shown = true; document.body.append(box); }, delay);
-  return () => { clearTimeout(timer); if (shown) box.remove(); };
+  const hide = () => { clearTimeout(timer); if (shown) box.remove(); };
+  /** Changes the texts while it is displayed; `progress` (0 to 1) shows a bar. */
+  hide.update = ({ message: m, detail: d, progress } = {}) => {
+    if (m !== undefined) titleEl.textContent = m;
+    if (d !== undefined) { detailEl.textContent = d; detailEl.hidden = !d; }
+    if (progress !== undefined) {
+      bar.hidden = false;
+      bar.setAttribute('aria-valuenow', String(Math.round(progress * 100)));
+      bar.firstChild.style.width = `${Math.round(progress * 100)}%`;
+    }
+  };
+  return hide;
 }

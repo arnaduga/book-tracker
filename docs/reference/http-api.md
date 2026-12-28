@@ -94,6 +94,7 @@ attaches it; a name that is not a stored cover is ignored.
 
 | Route | Description |
 | --- | --- |
+| `POST /api/import/resolve` | Used by the CSV import: the body is one row (`title`, `authors`, `isbn13`, `publisher`, `published_date`, `series`, `series_number`, `language`). Answers `{status, existing?, draft?, candidates}`: `status` is `existing` (the catalog book), `found` (a `draft` book, cover included, to post to `/api/books`), `candidates` (several editions, none certain) or `manual` (nothing found, the `draft` is the row alone). Writes nothing. |
 | `GET /api/lookup/search?q=` | Searches the online sources by title: `{"results": [metadata...]}`, up to 15 editions, each with an `isbn13`. Rate limited like the lookup. |
 | `GET /api/covers/search?isbn=` | Looks for a cover for this ISBN: `{"cover_file": name}`, or `404 cover_not_found`. Rate limited like the lookup. |
 

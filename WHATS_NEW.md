@@ -5,6 +5,17 @@ The full technical history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
 
+### More accurate statistics
+
+- The pages of a book are now spread over the days you read it: a book started in May and finished in June counts for both months, not only the last one.
+
+### Bring your reads with you
+
+- Import your reads from a CSV file, from your Settings. Books are recognised and completed online, covers included, and the ones missing from the catalog are created.
+- When the import ends, a message tells you clearly whether everything went well or which lines failed.
+- While the books are being looked up, a progress window shows how far it is and roughly how long is left, and lets you stop.
+- You review every line before anything is added, and importing the same file twice does no harm.
+
 ## [1.0.0] - 2026-12-28
 
 The first stable version of Book tracker.

@@ -37,6 +37,7 @@ All `/api/*` routes need a session cookie unless noted.
 | `GET/PUT /api/me` | current user; partial update of `language`, `theme`, `share_reads` |
 | `GET /api/users` | readers who share their reads (plus the caller) with counts |
 | `GET/POST /api/books`, `GET/PUT /api/books/{id}` | catalog search and edit |
+| `POST /api/import/resolve` | one CSV row -> catalog book, online edition + cover, or candidates (writes nothing; the browser creates books and reads afterwards) |
 | `GET /api/lookup/search?q=` | editions by title from BnF / Google / Open Library (`lookup.Search`), merged by ISBN |
 | `GET /api/covers/search?isbn=` | find and store a cover by ISBN (`{cover_file}` or 404 `cover_not_found`) |
 | `PUT/DELETE /api/books/{id}/cover` | raw image body (JPEG/PNG/WebP, 5 MB max) |

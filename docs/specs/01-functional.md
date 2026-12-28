@@ -59,7 +59,8 @@ Per user, for one year or all time (`#/stats`, and another reader's when they sh
   days per book, average pages per book.
 - Charts: books and pages per month (year view) or per year (all time), a pace dot plot with the average, languages,
   most-read authors. Each chart has tooltips (hover and keyboard) and a table view.
-- Rules: a book counts in its finish month; only finished reads count; books without page count are left out of page
+- Rules: a book counts in its finish month, but its pages are spread over its reading days (so a book read from
+  25 May to 15 June gives pages to May and June); only finished reads count; books without page count are left out of page
   and pace statistics. Nothing else (no rankings, no goals) for now.
 
 ## Readers and sharing
@@ -88,6 +89,9 @@ prefers English). A user's explicit choice overrides the browser. Every key exis
   added stay; they get a fresh empty account if they sign in again; an admin cannot delete themself).
 - **User reads**: open any user's reads in an "administrator mode" notice, edit dates, finish, delete, and **add a read
   on their behalf** (button "Add a read": pick a catalog book, then the dates).
+- **Import** (Settings): a CSV file of reads (title or ISBN, authors, publisher, series, start and end days...). Each line
+  is matched with the catalog or the online sources, covers included; the user reviews and corrects the matches, then
+  the missing books and the reads are created. A second import of the same file adds nothing.
 - **Backup**: a button downloads a **full backup** (zip: users, books, reads, settings and the cover images), another one
   the database alone (SQLite file); neither holds sessions. **Restore**: upload a backup to replace everything (typed
   confirmation; all or nothing; everyone signs in again; the previous database is kept on the server).

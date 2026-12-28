@@ -3,7 +3,7 @@ import { get } from '../api.js';
 import { t, locale } from '../i18n.js';
 import { barChart, dotChart, hBarChart, tableView, fmtNumber } from '../charts.js';
 import { findReader } from './reads.js';
-import { yearsWithReads, inYear, summarize, perMonth, perYear, paces, countBy } from '../stats.js';
+import { yearsWithReads, inYear, finishedReads, summarize, perMonth, perYear, paces, countBy } from '../stats.js';
 
 const LANG_KEYS = ['fr', 'en', 'es', 'de', 'it'];
 const langName = (code) => (LANG_KEYS.includes(code) ? t(`lang.${code}`) : code.toUpperCase());
@@ -59,9 +59,14 @@ export async function statsView(ctx, userId, name) {
       return;
     }
     const sum = summarize(rs);
+    // Pages are spread over the days of reading, so a book started last December counts partly in last year: the
+    // figures of a year are computed on all finished reads, not only on those finished that year.
+    const finished = finishedReads(reads);
+    const monthly = year == null ? null : perMonth(finished, year);
+    const pagesInPeriod = year == null ? perYear(finished).reduce((s, e) => s + e.pages, 0) : monthly.reduce((s, e) => s + e.pages, 0);
     const tiles = h('div', { class: 'cb-tiles' },
       tile(t('stats.booksFinished'), fmtNumber(sum.books)),
-      tile(t('stats.pagesRead'), fmtNumber(sum.pages)),
+      tile(t('stats.pagesRead'), fmtNumber(pagesInPeriod)),
       tile(t('stats.pacePerDay'), sum.pagesPerDay == null ? null : fmtNumber(sum.pagesPerDay, 1), ` ${t('stats.unitPagesDay')}`),
       tile(t('stats.avgDays'), sum.avgDays == null ? null : fmtNumber(sum.avgDays, 1), ` ${t('stats.unitDays')}`),
       tile(t('stats.avgPages'), sum.avgPages == null ? null : fmtNumber(sum.avgPages)));
@@ -70,8 +75,8 @@ export async function statsView(ctx, userId, name) {
     const monthName = new Intl.DateTimeFormat(locale, { month: 'long' });
     const monthShort = new Intl.DateTimeFormat(locale, { month: window.innerWidth < 640 ? 'narrow' : 'short' });
     const period = year == null
-      ? perYear(rs).map((e) => ({ label: String(e.year), full: String(e.year), books: e.books, pages: e.pages }))
-      : perMonth(rs, year).map((e) => ({
+      ? perYear(finished).map((e) => ({ label: String(e.year), full: String(e.year), books: e.books, pages: e.pages }))
+      : monthly.map((e) => ({
         label: monthShort.format(new Date(year, e.month - 1, 1)),
         full: `${monthName.format(new Date(year, e.month - 1, 1))} ${year}`,
         books: e.books, pages: e.pages,

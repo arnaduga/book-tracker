@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/arnaud/book-tracker/internal/lookup"
 	"github.com/arnaud/book-tracker/internal/store"
 )
 
@@ -87,6 +88,11 @@ func (cs *CoverStore) Fetch(ctx context.Context, rawURL string) (string, error) 
 		return "", err
 	}
 	req.Header.Set("User-Agent", "book-tracker/1.0 (self-hosted reading log)")
+	if u.Hostname() == "catalogue.bnf.fr" {
+		if err := lookup.WaitBnF(ctx); err != nil { // the catalogue cuts off clients that go too fast
+			return "", err
+		}
+	}
 	resp, err := cs.Client.Do(req)
 	if err != nil {
 		return "", err

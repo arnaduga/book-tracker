@@ -7,6 +7,30 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Import of reads from a CSV file, in Settings (`#/settings/import`). The browser reads the file (`csv.js`: comma,
+  semicolon or tab delimiter, quoted cells, BOM, French or ISO days, English or French headers) and sends the rows one
+  by one to `POST /api/import/resolve` (`importer.go`). The server returns which book a row is: already in the catalog
+  (by ISBN, by title with a common author, or by series and number), found online (full metadata and cover, ready to
+  be posted to `POST /api/books`), several possible editions (ranked by a score of title, authors, publisher and
+  year; a volume number that differs divides the title score; `T1`/`Tome 1` in a source title is read as a number), or
+  not found (created from the CSV). The user reviews every line, can pick another edition, and only then does the
+  browser create the missing books and the reads with the existing endpoints. A read already present (same book and
+  dates) is skipped, so a second import changes nothing. 500 lines at most.
+- The import analysis shows the busy overlay with a progress bar, the line count and an estimated time left (`eta.js`: mean of the last 8 lines, rounded to 5 s or the minute), and a Cancel button that stops the analysis. `busyOverlay` returns a hide function that also has `update({message, detail, progress})`.
+- `docs/how-to/import-reads-from-a-csv-file.md`.
+
+### Changed
+
+- Statistics: the pages of a read are spread over its reading days (first and last day included) instead of all
+  counting in the finish month. A book read from 25 May to 15 June (22 days) gives 7/22 of its pages to May. Applies to
+  the monthly chart, the yearly chart and the "Pages read" figure, which now equals the sum of the chart's bars; shares
+  are whole numbers summing to the book's pages (`pageShares` in `stats.js`). The "books" chart still counts a book in
+  its finish month.
+- Requests to `catalogue.bnf.fr` (record searches and cover downloads) are spaced by at least 500 ms, process-wide.
+  The catalogue resets the connections of a client that goes too fast, as a 38-line import showed.
+
 ## [1.0.0] - 2026-12-28
 
 First stable release. It follows 0.1.0, the first deployment.
